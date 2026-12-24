@@ -20,6 +20,8 @@ final class LiveSubtitleSession {
     private(set) var lines: [SubtitleLine] = []
     /// 正在说、还没定稿的英文
     private(set) var partial = ""
+    /// 正在说的这句的临时译文（边说边翻）
+    private(set) var partialChinese = ""
     private(set) var engineName = ""
     private(set) var errorMessage: String?
 
@@ -28,8 +30,19 @@ final class LiveSubtitleSession {
     private var translator: DeepSeekTranslator?
     private var transcriptURL: URL?
 
+    // 边说边翻的状态：节流计时、正在跑的翻译任务、防抖任务、序号（丢弃过期结果）
+    private var partialTask: Task<Void, Never>?
+    private var partialDebounce: Task<Void, Never>?
+    private var partialSource = ""
+    private var partialSeq = 0
+    private var lastPartialTranslateAt = Date.distantPast
+
     /// 字幕窗里最多保留的行数（再多就丢掉最早的）
     private static let maxLines = 30
+    /// 连续说话时，至少每隔这么久把正在说的内容重翻一次
+    private static let partialInterval: TimeInterval = 1.0
+    /// 停顿这么久就立刻翻一次当前内容
+    private static let partialPause: UInt64 = 350_000_000
 
     /// 开始：按配置选识别引擎 → 启动识别 → 启动双轨采集并把会议声音喂给识别 → 显示字幕窗
     func start() async {
@@ -51,7 +64,7 @@ final class LiveSubtitleSession {
 
         // 识别回调可能来自任意线程，统一切回主线程
         let callbacks = RecognizerCallbacks(
-            onPartial: { [weak self] text in DispatchQueue.main.async { self?.partial = text } },
+            onPartial: { [weak self] text in DispatchQueue.main.async { self?.updatePartial(text) } },
             onFinal: { [weak self] text in DispatchQueue.main.async { self?.commit(text) } },
             onError: { [weak self] message in DispatchQueue.main.async { self?.errorMessage = message } }
         )
@@ -80,15 +93,67 @@ final class LiveSubtitleSession {
         recognizer?.stop()
         recognizer = nil
         capture.stop()
-        partial = ""
+        resetPartial()
         isRunning = false
     }
 
-    /// 一句英文定稿：加一行字幕，异步翻译，译完写入逐字稿
+    /// 实时文本更新：节流 + 防抖地触发「边说边翻」
+    /// 连续说话时每 1 秒翻一次；稍一停顿（0.35 秒）立刻翻一次
+    private func updatePartial(_ text: String) {
+        guard isRunning else { return }
+        partial = text
+        partialDebounce?.cancel()
+        if Date().timeIntervalSince(lastPartialTranslateAt) >= Self.partialInterval {
+            translatePartial()
+        } else {
+            partialDebounce = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: Self.partialPause)
+                guard !Task.isCancelled else { return }
+                self?.translatePartial()
+            }
+        }
+    }
+
+    /// 翻译当前正在说的内容；新的一次会取消上一次，结果按序号丢弃过期的
+    private func translatePartial() {
+        let text = partial.trimmed
+        // 太短的片段翻出来没意义，内容没变也不重复翻
+        guard let translator, text != partialSource,
+              text.split(separator: " ").count >= 3 else { return }
+        partialTask?.cancel()
+        partialSeq += 1
+        let seq = partialSeq
+        partialSource = text
+        lastPartialTranslateAt = Date()
+        let context = lines.suffix(2).map(\.english)
+        partialTask = Task { [weak self] in
+            _ = try? await translator.translate(text, context: Array(context)) { soFar in
+                DispatchQueue.main.async {
+                    guard let self, seq == self.partialSeq else { return }
+                    self.partialChinese = soFar
+                }
+            }
+        }
+    }
+
+    /// 清空边说边翻的状态，并让在途的结果作废
+    private func resetPartial() {
+        partialDebounce?.cancel()
+        partialTask?.cancel()
+        partialSeq += 1
+        partial = ""
+        partialChinese = ""
+        partialSource = ""
+        lastPartialTranslateAt = .distantPast
+    }
+
+    /// 一句英文定稿：加一行字幕，先挂上边说边翻的临时译文，再翻整句覆盖，译完写入逐字稿
     private func commit(_ english: String) {
         guard isRunning else { return }
-        partial = ""
-        let line = SubtitleLine(english: english)
+        let provisional = partialChinese
+        resetPartial()
+        var line = SubtitleLine(english: english)
+        line.chinese = provisional
         lines.append(line)
         if lines.count > Self.maxLines {
             lines.removeFirst(lines.count - Self.maxLines)
@@ -103,8 +168,12 @@ final class LiveSubtitleSession {
         let id = line.id
         Task {
             do {
+                // 流式结果只有比临时译文长时才替换，避免整句译文从头冒字导致闪烁
                 let chinese = try await translator.translate(english, context: Array(context)) { [weak self] soFar in
-                    DispatchQueue.main.async { self?.updateChinese(id: id, text: soFar) }
+                    DispatchQueue.main.async {
+                        guard soFar.count >= provisional.count else { return }
+                        self?.updateChinese(id: id, text: soFar)
+                    }
                 }
                 updateChinese(id: id, text: chinese)
                 appendTranscript(english: english, chinese: chinese)

@@ -102,10 +102,18 @@ struct SubtitleOverlayView: View {
                         ForEach(session.lines) { line in
                             LineView(line: line)
                         }
+                        // 正在说的这句：英文灰色斜体 + 边说边翻的临时中文
                         if !session.partial.isEmpty {
-                            Text(session.partial)
-                                .font(.system(size: 14).italic())
-                                .foregroundStyle(.white.opacity(0.5))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(session.partial)
+                                    .font(.system(size: 13).italic())
+                                    .foregroundStyle(.white.opacity(0.5))
+                                if !session.partialChinese.isEmpty {
+                                    Text(session.partialChinese)
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.85))
+                                }
+                            }
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }
@@ -114,6 +122,7 @@ struct SubtitleOverlayView: View {
                 // 有新内容就滚到最底
                 .onChange(of: session.lines.count) { proxy.scrollTo("bottom", anchor: .bottom) }
                 .onChange(of: session.partial) { proxy.scrollTo("bottom", anchor: .bottom) }
+                .onChange(of: session.partialChinese) { proxy.scrollTo("bottom", anchor: .bottom) }
                 .onChange(of: session.lines.last?.chinese) { proxy.scrollTo("bottom", anchor: .bottom) }
             }
         }
