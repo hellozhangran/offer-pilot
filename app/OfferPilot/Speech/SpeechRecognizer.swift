@@ -29,14 +29,16 @@ protocol SpeechRecognizer: AnyObject {
 final class MeetingAudioFeeder: @unchecked Sendable {
     private let recognizer: SpeechRecognizer
     private var downsampler: AudioDownsampler?
+    private var sourceFormat: AVAudioFormat?
 
     init(recognizer: SpeechRecognizer) {
         self.recognizer = recognizer
     }
 
-    /// 首次收到音频时按实际格式创建转换器，之后每块转换后送入引擎
+    /// 首次收到音频或格式变化（如蓝牙耳机切换模式）时按实际格式创建转换器，之后每块转换后送入引擎
     func feed(_ buffer: AVAudioPCMBuffer) {
-        if downsampler == nil {
+        if sourceFormat != buffer.format {
+            sourceFormat = buffer.format
             downsampler = AudioDownsampler(from: buffer.format, to: recognizer.inputFormat)
         }
         guard let converted = downsampler?.convert(buffer) else { return }
