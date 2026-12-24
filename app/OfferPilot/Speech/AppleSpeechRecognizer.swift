@@ -22,9 +22,9 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
     // 每开一个新任务就 +1，用来丢弃旧任务迟到的回调
     private var generation = 0
 
-    // 切句更勤：静音 0.7 秒或一段 10 秒就定稿，字幕行不会太长
-    private static let silenceToFinalize: TimeInterval = 0.7
-    private static let maxSegment: TimeInterval = 10
+    // 中文已经边说边翻，不靠切句提速；切得太勤会把一句话拦腰截断，译文变差
+    private static let silenceToFinalize: TimeInterval = 0.9
+    private static let maxSegment: TimeInterval = 14
 
     /// 申请语音识别权限并开始第一段识别
     func start(callbacks: RecognizerCallbacks) async throws {

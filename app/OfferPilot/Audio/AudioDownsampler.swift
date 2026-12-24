@@ -37,13 +37,13 @@ final class AudioDownsampler {
     }
 }
 
-/// 创建录音文件：优先 AAC（.m4a，约 0.7MB/分钟），编码器不支持该格式时退回 WAV
+/// 创建录音文件：优先 AAC（.m4a），编码器不支持该格式时退回 WAV
+/// 不指定码率：蓝牙耳机麦克风常是 16/24kHz 单声道，固定 96kbps 会超上限导致编码器创建失败
 func makeRecordingFile(base: URL, format: AVAudioFormat) throws -> AVAudioFile {
     let aacSettings: [String: Any] = [
         AVFormatIDKey: kAudioFormatMPEG4AAC,
         AVSampleRateKey: format.sampleRate,
         AVNumberOfChannelsKey: min(format.channelCount, 2),
-        AVEncoderBitRateKey: 96_000,
     ]
     if format.channelCount <= 2,
        let file = try? AVAudioFile(

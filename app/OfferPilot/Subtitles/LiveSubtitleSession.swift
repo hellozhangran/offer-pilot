@@ -114,25 +114,33 @@ final class LiveSubtitleSession {
         }
     }
 
-    /// 翻译当前正在说的内容；新的一次会取消上一次，结果按序号丢弃过期的
+    /// 翻译当前正在说的内容；同一时间只跑一个请求，不取消在途的，
+    /// 否则网络慢于翻译间隔时会一直被取消、永远出不来中文
     private func translatePartial() {
         let text = partial.trimmed
         // 太短的片段翻出来没意义，内容没变也不重复翻
-        guard let translator, text != partialSource,
+        guard let translator, partialTask == nil, text != partialSource,
               text.split(separator: " ").count >= 3 else { return }
-        partialTask?.cancel()
         partialSeq += 1
         let seq = partialSeq
         partialSource = text
         lastPartialTranslateAt = Date()
         let context = lines.suffix(2).map(\.english)
         partialTask = Task { [weak self] in
-            _ = try? await translator.translate(text, context: Array(context)) { soFar in
+            let full = try? await translator.translate(text, context: Array(context)) { soFar in
                 DispatchQueue.main.async {
-                    guard let self, seq == self.partialSeq else { return }
+                    // 重翻是从第一个字开始流式返回的，比已显示的短就先不换，避免闪烁
+                    guard let self, seq == self.partialSeq,
+                          soFar.count >= self.partialChinese.count else { return }
                     self.partialChinese = soFar
                 }
             }
+            // 序号变了说明这句已定稿或已停止，结果作废
+            guard let self, seq == self.partialSeq else { return }
+            self.partialTask = nil
+            if let full, !full.isEmpty { self.partialChinese = full }
+            // 翻译期间又说了新内容，按节流规则接着翻
+            if self.partial.trimmed != self.partialSource { self.updatePartial(self.partial) }
         }
     }
 
@@ -140,6 +148,7 @@ final class LiveSubtitleSession {
     private func resetPartial() {
         partialDebounce?.cancel()
         partialTask?.cancel()
+        partialTask = nil
         partialSeq += 1
         partial = ""
         partialChinese = ""
@@ -178,7 +187,8 @@ final class LiveSubtitleSession {
                 updateChinese(id: id, text: chinese)
                 appendTranscript(english: english, chinese: chinese)
             } catch {
-                markFailed(id: id)
+                // 有临时译文就保留，没有才显示「翻译失败」
+                if provisional.isEmpty { markFailed(id: id) } else { updateChinese(id: id, text: provisional) }
                 errorMessage = error.localizedDescription
                 appendTranscript(english: english, chinese: nil)
             }
