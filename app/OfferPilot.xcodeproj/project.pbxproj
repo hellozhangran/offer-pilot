@@ -1,0 +1,433 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		23777F9ACF09D2F63F534168 /* ConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC137CA03AECA396002F5D44 /* ConfigStore.swift */; };
+		3E3D8491CB97EE64661D8BD7 /* AppleSpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBAC46AEFD8DC642A088BE01 /* AppleSpeechRecognizer.swift */; };
+		3F24A81F5D84FC22D9DBCC8E /* DeepSeekTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE6BC38B7DD3660CDD2833F /* DeepSeekTranslator.swift */; };
+		4D12585D84AA06289A241D84 /* OfferPilotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCB0B7398809AD8282F6803C /* OfferPilotApp.swift */; };
+		5317BC56D60B83EF5B72C1A3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED6EF984DAA6C281F01F185 /* Theme.swift */; };
+		73021AD5A2B2949CF37E2278 /* MicRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A777A9CA62BDEB8741081EA2 /* MicRecorder.swift */; };
+		740D174B7D0564A1F91A342B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35018000316204102930E5F2 /* SettingsView.swift */; };
+		7C20EAB2D35C1A8852B53566 /* SystemAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 600B15552AA25751DF9818EB /* SystemAudioRecorder.swift */; };
+		8F5447339E5B0993AE263F61 /* AudioDownsampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F3180FE554BA4A0A9C0973 /* AudioDownsampler.swift */; };
+		984B5F0330A9189711790437 /* Chrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94792CCDEA4D255B0CD16401 /* Chrome.swift */; };
+		A5381BB073AFAA6F2712799E /* GlobalHotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 958BE7D45D9DCD8BC1E0D9D3 /* GlobalHotKey.swift */; };
+		A597D542F58267CDA4294FDD /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E813B499FE27373CA87EBC2 /* RootView.swift */; };
+		A6BAF9DEA6815F905A7F3F0A /* AudioCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2703B4E9F906923B5E98BFA /* AudioCaptureService.swift */; };
+		A715F7279571644EDD072BD2 /* SubtitlePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE248126FAE4495FA1577294 /* SubtitlePanel.swift */; };
+		AFE2E6589B99B4F2DEDBC6D2 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16E3A90B7EDB09C77D9F6C3 /* BoardView.swift */; };
+		C40DE64421C84371D54D1700 /* SubtitleControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0855FA3192088296ACA84F /* SubtitleControlView.swift */; };
+		D8E4A9E6CCCFF6EF28469A4D /* JobApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4A7CCF6EAC5C679EA04D6C /* JobApplication.swift */; };
+		E81A1C90FB7215DA2631A934 /* LiveSubtitleSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD77853FD891AB0FA8B32FE9 /* LiveSubtitleSession.swift */; };
+		EBD830E1812133A8435894B9 /* DeepgramRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C817B605E3E4BAF8299CC13B /* DeepgramRecognizer.swift */; };
+		FE450BD2772B9250D842AB8A /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8381E600D276F58A29ABCED2 /* SpeechRecognizer.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		2DE6BC38B7DD3660CDD2833F /* DeepSeekTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekTranslator.swift; sourceTree = "<group>"; };
+		35018000316204102930E5F2 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		3ED6EF984DAA6C281F01F185 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		51F3180FE554BA4A0A9C0973 /* AudioDownsampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDownsampler.swift; sourceTree = "<group>"; };
+		5E0855FA3192088296ACA84F /* SubtitleControlView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleControlView.swift; sourceTree = "<group>"; };
+		600B15552AA25751DF9818EB /* SystemAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioRecorder.swift; sourceTree = "<group>"; };
+		71AEA315DA23714C2A0ABCF3 /* OfferPilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OfferPilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E813B499FE27373CA87EBC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		8381E600D276F58A29ABCED2 /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
+		94792CCDEA4D255B0CD16401 /* Chrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chrome.swift; sourceTree = "<group>"; };
+		958BE7D45D9DCD8BC1E0D9D3 /* GlobalHotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKey.swift; sourceTree = "<group>"; };
+		A777A9CA62BDEB8741081EA2 /* MicRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicRecorder.swift; sourceTree = "<group>"; };
+		AD77853FD891AB0FA8B32FE9 /* LiveSubtitleSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSubtitleSession.swift; sourceTree = "<group>"; };
+		B2703B4E9F906923B5E98BFA /* AudioCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioCaptureService.swift; sourceTree = "<group>"; };
+		BD4A7CCF6EAC5C679EA04D6C /* JobApplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobApplication.swift; sourceTree = "<group>"; };
+		C817B605E3E4BAF8299CC13B /* DeepgramRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepgramRecognizer.swift; sourceTree = "<group>"; };
+		DBAC46AEFD8DC642A088BE01 /* AppleSpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechRecognizer.swift; sourceTree = "<group>"; };
+		EC137CA03AECA396002F5D44 /* ConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigStore.swift; sourceTree = "<group>"; };
+		F16E3A90B7EDB09C77D9F6C3 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		FAFCB88292E2ADB6F219EDC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		FCB0B7398809AD8282F6803C /* OfferPilotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfferPilotApp.swift; sourceTree = "<group>"; };
+		FE248126FAE4495FA1577294 /* SubtitlePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitlePanel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		10A554210301F4D3F78C2F06 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				B2703B4E9F906923B5E98BFA /* AudioCaptureService.swift */,
+				51F3180FE554BA4A0A9C0973 /* AudioDownsampler.swift */,
+				A777A9CA62BDEB8741081EA2 /* MicRecorder.swift */,
+				600B15552AA25751DF9818EB /* SystemAudioRecorder.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		31E24A72E121B7B85F11BA1B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				71AEA315DA23714C2A0ABCF3 /* OfferPilot.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7F0909BD44E12A9CE5367234 = {
+			isa = PBXGroup;
+			children = (
+				B0FB32E48F3201A68266F244 /* OfferPilot */,
+				31E24A72E121B7B85F11BA1B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7F8C734C3B8B7D3B22514D8B /* Speech */ = {
+			isa = PBXGroup;
+			children = (
+				DBAC46AEFD8DC642A088BE01 /* AppleSpeechRecognizer.swift */,
+				C817B605E3E4BAF8299CC13B /* DeepgramRecognizer.swift */,
+				8381E600D276F58A29ABCED2 /* SpeechRecognizer.swift */,
+			);
+			path = Speech;
+			sourceTree = "<group>";
+		};
+		8321CB9AFB72DF3765BA6D1F /* Subtitles */ = {
+			isa = PBXGroup;
+			children = (
+				AD77853FD891AB0FA8B32FE9 /* LiveSubtitleSession.swift */,
+				5E0855FA3192088296ACA84F /* SubtitleControlView.swift */,
+				FE248126FAE4495FA1577294 /* SubtitlePanel.swift */,
+			);
+			path = Subtitles;
+			sourceTree = "<group>";
+		};
+		8C521AFA0329D8A344EA3BB5 /* Board */ = {
+			isa = PBXGroup;
+			children = (
+				F16E3A90B7EDB09C77D9F6C3 /* BoardView.swift */,
+				BD4A7CCF6EAC5C679EA04D6C /* JobApplication.swift */,
+			);
+			path = Board;
+			sourceTree = "<group>";
+		};
+		8E32FD6C9947E279B699EE6B /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				EC137CA03AECA396002F5D44 /* ConfigStore.swift */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		9D7A0EE426581160C33A40E6 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				94792CCDEA4D255B0CD16401 /* Chrome.swift */,
+				958BE7D45D9DCD8BC1E0D9D3 /* GlobalHotKey.swift */,
+				FCB0B7398809AD8282F6803C /* OfferPilotApp.swift */,
+				7E813B499FE27373CA87EBC2 /* RootView.swift */,
+				3ED6EF984DAA6C281F01F185 /* Theme.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A2D0E6A240E582A8A02B1214 /* Translation */ = {
+			isa = PBXGroup;
+			children = (
+				2DE6BC38B7DD3660CDD2833F /* DeepSeekTranslator.swift */,
+			);
+			path = Translation;
+			sourceTree = "<group>";
+		};
+		B0FB32E48F3201A68266F244 /* OfferPilot */ = {
+			isa = PBXGroup;
+			children = (
+				FAFCB88292E2ADB6F219EDC5 /* Info.plist */,
+				9D7A0EE426581160C33A40E6 /* App */,
+				10A554210301F4D3F78C2F06 /* Audio */,
+				8C521AFA0329D8A344EA3BB5 /* Board */,
+				8E32FD6C9947E279B699EE6B /* Config */,
+				FA5A05524077AF303131CB18 /* Settings */,
+				7F8C734C3B8B7D3B22514D8B /* Speech */,
+				8321CB9AFB72DF3765BA6D1F /* Subtitles */,
+				A2D0E6A240E582A8A02B1214 /* Translation */,
+			);
+			path = OfferPilot;
+			sourceTree = "<group>";
+		};
+		FA5A05524077AF303131CB18 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				35018000316204102930E5F2 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		92FEEBDFCB90C7374CCFBF8D /* OfferPilot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A832028C75E8402B4C992121 /* Build configuration list for PBXNativeTarget "OfferPilot" */;
+			buildPhases = (
+				5F3D23ED1366BFBDD37A8C80 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OfferPilot;
+			packageProductDependencies = (
+			);
+			productName = OfferPilot;
+			productReference = 71AEA315DA23714C2A0ABCF3 /* OfferPilot.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		277E11863539DB08D2DE72B7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					92FEEBDFCB90C7374CCFBF8D = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = AB67AEAB128ABC0AAF053FB4 /* Build configuration list for PBXProject "OfferPilot" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7F0909BD44E12A9CE5367234;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 31E24A72E121B7B85F11BA1B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				92FEEBDFCB90C7374CCFBF8D /* OfferPilot */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5F3D23ED1366BFBDD37A8C80 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E3D8491CB97EE64661D8BD7 /* AppleSpeechRecognizer.swift in Sources */,
+				A6BAF9DEA6815F905A7F3F0A /* AudioCaptureService.swift in Sources */,
+				8F5447339E5B0993AE263F61 /* AudioDownsampler.swift in Sources */,
+				AFE2E6589B99B4F2DEDBC6D2 /* BoardView.swift in Sources */,
+				984B5F0330A9189711790437 /* Chrome.swift in Sources */,
+				23777F9ACF09D2F63F534168 /* ConfigStore.swift in Sources */,
+				3F24A81F5D84FC22D9DBCC8E /* DeepSeekTranslator.swift in Sources */,
+				EBD830E1812133A8435894B9 /* DeepgramRecognizer.swift in Sources */,
+				A5381BB073AFAA6F2712799E /* GlobalHotKey.swift in Sources */,
+				D8E4A9E6CCCFF6EF28469A4D /* JobApplication.swift in Sources */,
+				E81A1C90FB7215DA2631A934 /* LiveSubtitleSession.swift in Sources */,
+				73021AD5A2B2949CF37E2278 /* MicRecorder.swift in Sources */,
+				4D12585D84AA06289A241D84 /* OfferPilotApp.swift in Sources */,
+				A597D542F58267CDA4294FDD /* RootView.swift in Sources */,
+				740D174B7D0564A1F91A342B /* SettingsView.swift in Sources */,
+				FE450BD2772B9250D842AB8A /* SpeechRecognizer.swift in Sources */,
+				C40DE64421C84371D54D1700 /* SubtitleControlView.swift in Sources */,
+				A715F7279571644EDD072BD2 /* SubtitlePanel.swift in Sources */,
+				7C20EAB2D35C1A8852B53566 /* SystemAudioRecorder.swift in Sources */,
+				5317BC56D60B83EF5B72C1A3 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		7D582D354EED483D94EE4C5D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = OfferPilot/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.offerpilot.app;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		80E86F34E4ACAF952A057526 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.2;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A3D5E80CF0E2657AC21E7B75 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = OfferPilot/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.offerpilot.app;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		B6375D9114ACF91C9F5CDB0B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.2;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A832028C75E8402B4C992121 /* Build configuration list for PBXNativeTarget "OfferPilot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7D582D354EED483D94EE4C5D /* Debug */,
+				A3D5E80CF0E2657AC21E7B75 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AB67AEAB128ABC0AAF053FB4 /* Build configuration list for PBXProject "OfferPilot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				80E86F34E4ACAF952A057526 /* Debug */,
+				B6375D9114ACF91C9F5CDB0B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 277E11863539DB08D2DE72B7 /* Project object */;
+}

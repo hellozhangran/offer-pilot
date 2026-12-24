@@ -1,0 +1,6 @@
+# 编译产物
+app/build/
+# Xcode 本地用户状态
+xcuserdata/
+*.xcuserstate
+.DS_Store
