@@ -10,6 +10,7 @@
 		23777F9ACF09D2F63F534168 /* ConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC137CA03AECA396002F5D44 /* ConfigStore.swift */; };
 		3E3D8491CB97EE64661D8BD7 /* AppleSpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBAC46AEFD8DC642A088BE01 /* AppleSpeechRecognizer.swift */; };
 		3F24A81F5D84FC22D9DBCC8E /* DeepSeekTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE6BC38B7DD3660CDD2833F /* DeepSeekTranslator.swift */; };
+		4852EA5B4CCE72F5872C09CD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00EF31940B952067C267D4FB /* Assets.xcassets */; };
 		4D12585D84AA06289A241D84 /* OfferPilotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCB0B7398809AD8282F6803C /* OfferPilotApp.swift */; };
 		5317BC56D60B83EF5B72C1A3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED6EF984DAA6C281F01F185 /* Theme.swift */; };
 		73021AD5A2B2949CF37E2278 /* MicRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A777A9CA62BDEB8741081EA2 /* MicRecorder.swift */; };
@@ -30,6 +31,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		00EF31940B952067C267D4FB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2DE6BC38B7DD3660CDD2833F /* DeepSeekTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekTranslator.swift; sourceTree = "<group>"; };
 		35018000316204102930E5F2 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		3ED6EF984DAA6C281F01F185 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 		B0FB32E48F3201A68266F244 /* OfferPilot */ = {
 			isa = PBXGroup;
 			children = (
+				00EF31940B952067C267D4FB /* Assets.xcassets */,
 				FAFCB88292E2ADB6F219EDC5 /* Info.plist */,
 				9D7A0EE426581160C33A40E6 /* App */,
 				10A554210301F4D3F78C2F06 /* Audio */,
@@ -171,6 +174,7 @@
 			buildConfigurationList = A832028C75E8402B4C992121 /* Build configuration list for PBXNativeTarget "OfferPilot" */;
 			buildPhases = (
 				5F3D23ED1366BFBDD37A8C80 /* Sources */,
+				53A11CF87DA73D48817E0550 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -215,6 +219,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		53A11CF87DA73D48817E0550 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4852EA5B4CCE72F5872C09CD /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5F3D23ED1366BFBDD37A8C80 /* Sources */ = {

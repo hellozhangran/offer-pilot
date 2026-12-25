@@ -83,8 +83,9 @@ private struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Image(systemName: "paperplane.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                Image("LogoMark")
+                    .resizable()
+                    .frame(width: 20, height: 20)
                 Text("OfferPilot")
                     .font(.system(size: 20, weight: .bold))
             }
