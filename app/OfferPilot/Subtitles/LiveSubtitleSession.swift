@@ -3,7 +3,7 @@ import Observation
 
 /// 一行字幕：面试官的一句英文 + 中文译文
 struct SubtitleLine: Identifiable {
-    let id = UUID()
+    let id: UUID
     let english: String
     var chinese = ""
     var translationFailed = false
@@ -18,6 +18,10 @@ final class LiveSubtitleSession {
     private(set) var isRunning = false
     private(set) var isStarting = false
     private(set) var lines: [SubtitleLine] = []
+    /// 正在说的这句的 id；定稿后这行沿用它，字幕窗据此知道是同一句，不会当成新句子再滚动
+    private(set) var currentID = UUID()
+    /// 最新一句的 id：正在说的优先，否则是最后一条定稿
+    var latestID: UUID? { partial.isEmpty ? lines.last?.id : currentID }
     /// 正在说、还没定稿的英文
     private(set) var partial = ""
     /// 正在说的这句的临时译文（边说边翻）
@@ -161,7 +165,8 @@ final class LiveSubtitleSession {
         guard isRunning else { return }
         let provisional = partialChinese
         resetPartial()
-        var line = SubtitleLine(english: english)
+        var line = SubtitleLine(id: currentID, english: english)
+        currentID = UUID()
         line.chinese = provisional
         lines.append(line)
         if lines.count > Self.maxLines {
