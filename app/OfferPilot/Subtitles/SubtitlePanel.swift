@@ -20,7 +20,8 @@ final class SubtitlePanelController {
 
     @ObservationIgnored private var panel: NSPanel?
     private static let opacityKey = "subtitlePanelOpacity"
-    private static let frameName = "OfferPilotSubtitlePanel"
+    // 改默认尺寸时要换名字，否则会恢复成之前记住的旧尺寸
+    private static let frameName = "OfferPilotSubtitlePanel.v2"
 
     private init() {
         let saved = UserDefaults.standard.double(forKey: Self.opacityKey)
@@ -47,7 +48,7 @@ final class SubtitlePanelController {
 
     /// 创建 NSPanel：浮动层级 + 非激活；无标题栏按钮，拖动背景移动，位置大小自动记住
     private func makePanel() -> NSPanel {
-        let size = NSSize(width: 680, height: 200)
+        let size = NSSize(width: 680, height: 400)
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.nonactivatingPanel, .titled, .resizable, .fullSizeContentView],
@@ -84,7 +85,7 @@ final class SubtitlePanelController {
     }
 }
 
-/// 字幕窗内容：深色半透明面板，每句英文小字 + 中文大字，最新的在最下面，正在说的英文灰色斜体
+/// 字幕窗内容：深色半透明面板，每句英文原文 + 中文译文，最新的在最下面，正在说的英文灰色斜体
 struct SubtitleOverlayView: View {
     private let session = LiveSubtitleSession.shared
 
@@ -106,7 +107,7 @@ struct SubtitleOverlayView: View {
                         if !session.partial.isEmpty {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(session.partial)
-                                    .font(.system(size: 13).italic())
+                                    .font(.system(size: 26).italic())
                                     .foregroundStyle(.white.opacity(0.5))
                                 if !session.partialChinese.isEmpty {
                                     Text(session.partialChinese)
@@ -160,14 +161,14 @@ struct SubtitleOverlayView: View {
     }
 }
 
-/// 一句字幕：英文原文（小、灰）+ 中文译文（大、白）
+/// 一句字幕：英文原文（大、灰）+ 中文译文（加粗、白）
 private struct LineView: View {
     let line: SubtitleLine
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(line.english)
-                .font(.system(size: 13))
+                .font(.system(size: 26))
                 .foregroundStyle(.white.opacity(0.6))
             if line.translationFailed {
                 Text("翻译失败")
