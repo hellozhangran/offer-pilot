@@ -12,10 +12,13 @@ final class ChatController {
     private(set) var replies: [UUID: String] = [:]
     /// 这台 Mac 上找到的接入方式；nil 表示还没检测完
     private(set) var connections: [AgentConnection]?
+    private(set) var isDetecting = false
     /// 用户选过的接入方式；没选过就用第一个
     private(set) var selectedID: String?
-    /// 最近一次发消息失败的接入方式，输入框旁显示「未连接」
+    /// 上次发送失败的接入方式，直到它再次发送成功
     private(set) var failedIDs: Set<String> = []
+    /// 每张失败卡片当时用的接入方式；只在本次运行内记得
+    private(set) var failedRoutes: [UUID: String] = [:]
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var detection: Task<[AgentConnection], Never>?
@@ -32,7 +35,6 @@ final class ChatController {
 
     func select(_ connection: AgentConnection) {
         selectedID = connection.id
-        failedIDs.remove(connection.id)
         UserDefaults.standard.set(connection.id, forKey: Self.connectionKey)
     }
 
@@ -43,9 +45,11 @@ final class ChatController {
         if let connections, !refresh { return connections }
         let task = Task.detached { AgentDetector.detect() }
         detection = task
+        isDetecting = true
         let result = await task.value
         connections = result
         detection = nil
+        isDetecting = false
         return result
     }
 
@@ -105,8 +109,11 @@ final class ChatController {
                     let partial = replies[id] ?? ""
                     append(ChatMessage(isUser: false, text: partial.isEmpty ? "已停止回复。" : partial), to: conversation, context: context)
                 } else {
-                    if let used { failedIDs.insert(used.id) }
                     let message = ChatMessage(isUser: false, text: "", errorText: error.localizedDescription)
+                    if let used {
+                        failedIDs.insert(used.id)
+                        failedRoutes[message.id] = used.id
+                    }
                     append(message, to: conversation, context: context)
                 }
             }

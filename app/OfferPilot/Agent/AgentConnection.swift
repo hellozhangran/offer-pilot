@@ -12,6 +12,38 @@ enum AgentEngine: String, CaseIterable {
     }
 }
 
+/// 聊天内容会发给谁
+enum AgentService {
+    /// 中转代理，只留主机名
+    case relay(host: String)
+    /// 终端里配好的其他服务：云厂商、API Key、内置服务商
+    case configured(String)
+    /// 命令行里登录的账号
+    case account(String, provider: String)
+
+    /// 主行：域名、服务名或账号名
+    var name: String {
+        switch self {
+        case .relay(let name), .configured(let name), .account(let name, _): return name
+        }
+    }
+
+    /// 副行：这条是从哪来的
+    var detail: String {
+        switch self {
+        case .relay: return "中转"
+        case .configured: return "终端配置"
+        case .account(_, let provider): return provider
+        }
+    }
+
+    /// 地址里可能带密钥参数，所以只显示主机名
+    static func relay(address: String) -> AgentService {
+        guard let host = URL(string: address)?.host else { return .configured("自定义服务") }
+        return ["localhost", "127.0.0.1", "::1"].contains(host) ? .configured("本机中转") : .relay(host: host)
+    }
+}
+
 /// 一条能用的接入方式。同一个程序可能有两条：终端里配的中转 / API Key，和登录的订阅账号
 /// 环境变量里含密钥，只留在内存里，不落盘、不打印
 struct AgentConnection: Identifiable {
@@ -24,8 +56,7 @@ struct AgentConnection: Identifiable {
 
     let engine: AgentEngine
     let route: Route
-    /// 给用户看的来源，例如「中转 example.com」「ChatGPT 账号」
-    let source: String
+    let service: AgentService
     let executable: String
     let arguments: [String]
     let environment: [String: String]
@@ -33,7 +64,6 @@ struct AgentConnection: Identifiable {
     var settings: [String: Any] = [:]
 
     var id: String { "\(engine.rawValue).\(route.rawValue)" }
-    var title: String { "\(engine.title) · \(source)" }
 }
 
 /// 找出这台 Mac 上能用的 Codex 和 Claude Code，以及它们各自怎么接入
@@ -118,7 +148,7 @@ enum AgentDetector {
         var result: [AgentConnection] = []
         if let configured = config.configuredRoute(environment: tool.environment) {
             result.append(AgentConnection(
-                engine: .codex, route: .configured, source: configured.source, executable: tool.path,
+                engine: .codex, route: .configured, service: configured.service, executable: tool.path,
                 arguments: common + configured.arguments + ["-"],
                 environment: tool.environment.merging(configured.environment) { $1 }
             ))
@@ -130,7 +160,8 @@ enum AgentDetector {
             let hasKey = (try? String(contentsOfFile: "\(home)/auth.json", encoding: .utf8))
                 .flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }?["OPENAI_API_KEY"] is String
             result.append(AgentConnection(
-                engine: .codex, route: .account, source: hasKey ? "OpenAI API Key" : "ChatGPT 账号", executable: tool.path,
+                engine: .codex, route: .account, service: .account(hasKey ? "OpenAI API Key" : "ChatGPT 账号", provider: "OpenAI"),
+                executable: tool.path,
                 arguments: common + model + ["-"],
                 environment: tool.environment.filter { !["CODEX_API_KEY", "OPENAI_BASE_URL"].contains($0.key) }
             ))
@@ -161,16 +192,17 @@ enum AgentDetector {
         let config = ClaudeConfig(settings: user, shell: tool.environment)
 
         var result: [AgentConnection] = []
-        if let source = config.source {
+        if let service = config.service {
             result.append(AgentConnection(
-                engine: .claude, route: .configured, source: source, executable: tool.path,
+                engine: .claude, route: .configured, service: service, executable: tool.path,
                 arguments: arguments, environment: config.environment, settings: config.connectionSettings
             ))
         }
         let status = CommandProbe.run(tool.path, ["auth", "status"], environment: config.accountEnvironment, timeout: 10)
-        if ClaudeConfig.hasAccount(status: status, isConfigured: config.source != nil) {
+        if ClaudeConfig.hasAccount(status: status, isConfigured: config.service != nil) {
             result.append(AgentConnection(
-                engine: .claude, route: .account, source: "Claude 账号", executable: tool.path,
+                engine: .claude, route: .account, service: .account("Claude 账号", provider: "Anthropic"),
+                executable: tool.path,
                 arguments: arguments, environment: config.accountEnvironment,
                 // 有中转时设置里的模型名多半是给中转用的，不带到账号这边
                 settings: result.isEmpty ? config.connectionSettings : [:]
@@ -199,24 +231,24 @@ struct CodexConfig {
     }
 
     /// 自定义服务商、改过的官方地址、环境变量里的 API Key，三种都算「终端里配好的服务」
-    mutating func configuredRoute(environment: [String: String]) -> (source: String, arguments: [String], environment: [String: String])? {
+    mutating func configuredRoute(environment: [String: String]) -> (service: AgentService, arguments: [String], environment: [String: String])? {
         if let id = setting("model_provider")?.string, id != "openai" {
             guard case .table(var provider)? = root["model_providers"]?[id] else {
                 // 没有自定义表的是 Codex 内置服务商，例如 ollama
-                return (id, ["-c", "model_provider=\(TOMLValue.quoted(id))"] + modelArguments, [:])
+                return (.configured(id), ["-c", "model_provider=\(TOMLValue.quoted(id))"] + modelArguments, [:])
             }
             let extra = Self.moveSecrets(outOf: &provider)
-            let source = provider["base_url"]?.string.map(ServiceName.relay) ?? provider["name"]?.string ?? id
+            let service = provider["base_url"]?.string.map(AgentService.relay(address:)) ?? .configured(provider["name"]?.string ?? id)
             return (
-                source,
+                service,
                 ["-c", "model_provider=\"offerpilot\"", "-c", "model_providers.offerpilot=\(TOMLValue.table(provider).inline)"] + modelArguments,
                 extra
             )
         }
         if let url = setting("openai_base_url") {
-            return (ServiceName.relay(url.string ?? ""), ["-c", "openai_base_url=\(url.inline)"] + modelArguments, [:])
+            return (.relay(address: url.string ?? ""), ["-c", "openai_base_url=\(url.inline)"] + modelArguments, [:])
         }
-        if environment["CODEX_API_KEY"]?.isEmpty == false { return ("OpenAI API Key", modelArguments, [:]) }
+        if environment["CODEX_API_KEY"]?.isEmpty == false { return (.configured("OpenAI API Key"), modelArguments, [:]) }
         return nil
     }
 
@@ -247,8 +279,8 @@ struct ClaudeConfig {
     let environment: [String: String]
     /// 只用登录账号时的环境：去掉一切改变服务或模型的变量
     let accountEnvironment: [String: String]
-    /// 配置的服务名；nil 表示没配，只能用登录账号
-    let source: String?
+    /// 配置的服务；nil 表示没配，只能用登录账号
+    let service: AgentService?
     /// 需要原样带给 Claude Code 的设置
     let connectionSettings: [String: Any]
 
@@ -266,20 +298,20 @@ struct ClaudeConfig {
                 && !["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_SUBAGENT_MODEL"].contains(key)
         }
         connectionSettings = settings.filter { Self.settingKeys.contains($0.key) }
-        source = Self.source(merged, helper: settings["apiKeyHelper"] is String)
+        service = Self.service(merged, helper: settings["apiKeyHelper"] is String)
     }
 
-    private static func source(_ environment: [String: String], helper: Bool) -> String? {
+    private static func service(_ environment: [String: String], helper: Bool) -> AgentService? {
         func has(_ key: String) -> Bool { environment[key]?.trimmed.isEmpty == false }
         func isOn(_ key: String) -> Bool { ["1", "true", "yes", "on"].contains(environment[key]?.trimmed.lowercased() ?? "") }
-        if isOn("CLAUDE_CODE_USE_BEDROCK") { return "Amazon Bedrock" }
-        if isOn("CLAUDE_CODE_USE_VERTEX") { return "Google Vertex AI" }
-        if isOn("CLAUDE_CODE_USE_FOUNDRY") { return "Microsoft Foundry" }
+        if isOn("CLAUDE_CODE_USE_BEDROCK") { return .configured("Amazon Bedrock") }
+        if isOn("CLAUDE_CODE_USE_VERTEX") { return .configured("Google Vertex AI") }
+        if isOn("CLAUDE_CODE_USE_FOUNDRY") { return .configured("Microsoft Foundry") }
         if has("ANTHROPIC_BASE_URL"), let url = environment["ANTHROPIC_BASE_URL"], URL(string: url)?.host != "api.anthropic.com" {
-            return ServiceName.relay(url)
+            return .relay(address: url)
         }
-        if has("ANTHROPIC_AUTH_TOKEN") || has("ANTHROPIC_API_KEY") || helper { return "Anthropic API Key" }
-        return has("CLAUDE_CODE_OAUTH_TOKEN") ? "Claude 订阅令牌" : nil
+        if has("ANTHROPIC_AUTH_TOKEN") || has("ANTHROPIC_API_KEY") || helper { return .configured("Anthropic API Key") }
+        return has("CLAUDE_CODE_OAUTH_TOKEN") ? .configured("Claude 订阅令牌") : nil
     }
 
     /// 是否登录过账号；旧版没有 auth status 时，没配别的服务就先当作登录了，由真实回复说明问题
@@ -288,13 +320,5 @@ struct ClaudeConfig {
               let loggedIn = info["loggedIn"] as? Bool else { return !isConfigured }
         if info["storedClaudeAiLogin"] as? Bool == true { return true }
         return loggedIn && (!isConfigured || info["authMethod"] as? String == "claude.ai")
-    }
-}
-
-enum ServiceName {
-    /// 只显示主机名：地址里可能带密钥参数
-    static func relay(_ address: String) -> String {
-        guard let host = URL(string: address)?.host else { return "自定义服务" }
-        return ["localhost", "127.0.0.1", "::1"].contains(host) ? "本机中转" : "中转 \(host)"
     }
 }

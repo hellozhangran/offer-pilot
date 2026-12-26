@@ -33,6 +33,7 @@
 		AFE2E6589B99B4F2DEDBC6D2 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16E3A90B7EDB09C77D9F6C3 /* BoardView.swift */; };
 		C40DE64421C84371D54D1700 /* SubtitleControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0855FA3192088296ACA84F /* SubtitleControlView.swift */; };
 		CA01F0BA536077C800FC2EEE /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAEA1352EA9457CC248827B7 /* Composer.swift */; };
+		D5052B003CD7C69CB5FB3835 /* AgentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E4D8E577CBA8841425D146 /* AgentPicker.swift */; };
 		D8E4A9E6CCCFF6EF28469A4D /* JobApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4A7CCF6EAC5C679EA04D6C /* JobApplication.swift */; };
 		D9CABA3ADA362CE2D114DD85 /* AgentConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A1AB2848F6643F96A28198 /* AgentConnection.swift */; };
 		E659E3AD4813B5BDD3686F2E /* TOMLReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F825088DC92A1522D50A7A0 /* TOMLReader.swift */; };
@@ -73,6 +74,7 @@
 		B2703B4E9F906923B5E98BFA /* AudioCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioCaptureService.swift; sourceTree = "<group>"; };
 		BD4A7CCF6EAC5C679EA04D6C /* JobApplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobApplication.swift; sourceTree = "<group>"; };
 		C817B605E3E4BAF8299CC13B /* DeepgramRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepgramRecognizer.swift; sourceTree = "<group>"; };
+		D5E4D8E577CBA8841425D146 /* AgentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentPicker.swift; sourceTree = "<group>"; };
 		DAEA1352EA9457CC248827B7 /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
 		DBAC46AEFD8DC642A088BE01 /* AppleSpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechRecognizer.swift; sourceTree = "<group>"; };
 		EC137CA03AECA396002F5D44 /* ConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigStore.swift; sourceTree = "<group>"; };
@@ -105,6 +107,7 @@
 		54CC5A28CAE6D96D4E57C81D /* Chat */ = {
 			isa = PBXGroup;
 			children = (
+				D5E4D8E577CBA8841425D146 /* AgentPicker.swift */,
 				1FB09929B1B12C3B0B07BE1D /* AttachmentReader.swift */,
 				4CB8DEB7488ADF7349A289A6 /* ChatCards.swift */,
 				425D50BB37C63AD0BDBF4AEB /* ChatController.swift */,
@@ -293,6 +296,7 @@
 			files = (
 				D9CABA3ADA362CE2D114DD85 /* AgentConnection.swift in Sources */,
 				33ACAD07B5DE5A64A1CAA1D8 /* AgentEngine.swift in Sources */,
+				D5052B003CD7C69CB5FB3835 /* AgentPicker.swift in Sources */,
 				60E535D76F5EA149FED5C255 /* AgentProtocol.swift in Sources */,
 				3E3D8491CB97EE64661D8BD7 /* AppleSpeechRecognizer.swift in Sources */,
 				275106E27187AF1ACA022D83 /* AttachmentReader.swift in Sources */,

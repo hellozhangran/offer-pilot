@@ -220,42 +220,60 @@ struct UndoReceipt: View {
     }
 }
 
-/// 连不上 AI：说明原因，保证用户知道投递没被记录
+/// 这条消息没发成功：说明原因，保证用户知道投递没被记录
 struct FailureCard: View {
     let detail: String
-    let alternatives: [AgentConnection]
+    /// 刚失败的接入方式，不出现在「换一个 AI」里
+    let failedID: String?
+    /// 后面已经有新消息时不能再重发，只留说明
+    let canRetry: Bool
     /// 传 nil 表示原样重试，否则改用指定的接入方式
     let onRetry: (AgentConnection?) -> Void
 
+    private let chat = ChatController.shared
+    @State private var isPicking = false
+
+    init(detail: String, failedID: String?, canRetry: Bool, onRetry: @escaping (AgentConnection?) -> Void) {
+        self.detail = detail
+        self.failedID = failedID
+        self.canRetry = canRetry
+        self.onRetry = onRetry
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 14)).foregroundStyle(Theme.red)
-                Text("暂时连不上本机 AI").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                Image(systemName: "exclamationmark.triangle").font(.system(size: 14)).foregroundStyle(Theme.red).frame(width: 16)
+                Text("这条消息发送失败").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
             }
-            Text("\(detail)\n这次说的内容还没有记录。")
+            Text("\(detail)\n投递看板没有更新。")
                 .font(.system(size: 14))
-                .lineSpacing(4)
+                .lineSpacing(5)
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-            HStack(spacing: 10) {
-                Button("重试") { onRetry(nil) }.buttonStyle(OutlineButtonStyle())
-                if !alternatives.isEmpty {
-                    Menu {
-                        ForEach(alternatives) { connection in Button(connection.title) { onRetry(connection) } }
-                    } label: {
-                        Text("换一个 AI 重试")
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(OutlineButtonStyle())
-                    .menuIndicator(.hidden)
-                    .fixedSize()
+            if canRetry {
+                HStack(spacing: 10) {
+                    Button("重试") { onRetry(nil) }.buttonStyle(PrimaryButtonStyle(horizontalPadding: 24))
+                    if isPicking || chat.connections?.contains(where: { $0.id != failedID }) == true { alternativeButton }
                 }
             }
         }
         .padding(18)
         .frame(maxWidth: 552, alignment: .leading)
         .groupSurface()
+    }
+
+    private var alternativeButton: some View {
+        Button { isPicking.toggle() } label: {
+            HStack(spacing: 0) {
+                Text("换一个 AI 重试")
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary)
+            }
+            .frame(width: 120)
+        }
+        .buttonStyle(OutlineButtonStyle(horizontalPadding: 18, fill: isPicking ? Theme.side : Theme.card))
+        .agentPicker(isOpen: $isPicking, placement: .retry(excluding: failedID)) { onRetry($0) }
     }
 }

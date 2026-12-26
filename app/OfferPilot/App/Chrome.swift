@@ -20,17 +20,19 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 /// 次按钮：白底细描边
 struct OutlineButtonStyle: ButtonStyle {
+    var horizontalPadding: CGFloat = 22
+    var fill = Theme.field
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .medium))
             .foregroundStyle(Theme.text)
-            .padding(.horizontal, 22)
+            .padding(.horizontal, horizontalPadding)
             .frame(height: 36)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(configuration.isPressed ? Theme.hover : Theme.field)
+                    .fill(configuration.isPressed ? Theme.hover : fill)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.edge, lineWidth: 1)

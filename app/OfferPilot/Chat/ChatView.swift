@@ -13,6 +13,11 @@ struct ChatView: View {
     static let columnWidth: CGFloat = 744
 
     var body: some View {
+        // 选 AI 的浮层会超出输入框和消息列表，统一画在整页最上面
+        page.agentPickerHost()
+    }
+
+    @ViewBuilder private var page: some View {
         if let conversation {
             VStack(spacing: 0) {
                 Text(conversation.title)
@@ -183,15 +188,14 @@ private struct AssistantContent: View {
     @Environment(\.modelContext) private var context
     private let chat = ChatController.shared
 
-    /// 失败时可以改用的其他接入方式；刚失败过的不推荐
-    private var alternatives: [AgentConnection] {
-        (chat.connections ?? []).filter { $0.id != chat.connection?.id && !chat.failedIDs.contains($0.id) }
-    }
-
     var body: some View {
         let payload = message.payload
         if let error = message.errorText {
-            FailureCard(detail: error, alternatives: alternatives) { connection in
+            FailureCard(
+                detail: error,
+                failedID: chat.failedRoutes[message.id] ?? chat.connection?.id,
+                canRetry: message.conversation?.sortedMessages.last?.id == message.id
+            ) { connection in
                 if let connection { chat.select(connection) }
                 chat.retry(message, context: context)
             }
