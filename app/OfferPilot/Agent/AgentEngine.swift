@@ -22,9 +22,16 @@ enum AgentRunner {
     private static let timeout: TimeInterval = 240
 
     /// 返回完整原文（含操作块）；取消任务会结束子进程
-    static func run(_ connection: AgentConnection, prompt: String, onText: @escaping @Sendable (String) -> Void) async throws -> String {
+    /// model 为 nil 时用终端里的默认模型
+    static func run(_ connection: AgentConnection, model: String?, prompt: String, onText: @escaping @Sendable (String) -> Void) async throws -> String {
         let engine = connection.engine
         var arguments = connection.arguments
+        // 默认模型在 Claude Code 那边由设置和环境变量带过去；Codex 忽略了用户配置，要自己补
+        let chosen = model ?? (engine == .codex ? connection.defaultModel.id : "")
+        switch engine {
+        case .codex: arguments += (chosen.isEmpty ? [] : ["-c", "model=\(TOMLValue.quoted(chosen))"]) + ["-"]
+        case .claude: arguments += chosen.isEmpty ? [] : ["--model", chosen]
+        }
         var settingsFile: URL?
         defer { settingsFile.map { try? FileManager.default.removeItem(at: $0) } }
         if !connection.settings.isEmpty {
@@ -57,6 +64,7 @@ enum AgentRunner {
             // 三个管道要同时读写，否则内容一多就会互相堵死
             // Codex 没有单独的系统提示词参数，拼在最前面
             let data = Data((engine == .codex ? AgentProtocol.instructions + "\n\n" + prompt : prompt).utf8)
+            input.fileHandleForWriting.ignoreBrokenPipe()
             DispatchQueue.global().async {
                 try? input.fileHandleForWriting.write(contentsOf: data)
                 try? input.fileHandleForWriting.close()
@@ -64,13 +72,31 @@ enum AgentRunner {
             async let errorText = Task.detached {
                 String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             }.value
-            for try await line in output.fileHandleForReading.bytes.lines { parser.consume(line) }
+            for await line in lines(of: output.fileHandleForReading) { parser.consume(line) }
             let stderr = await errorText
             process.waitUntilExit()
             try Task.checkCancellation()
             return try parser.finish(exitCode: process.terminationStatus, stderr: stderr)
         } onCancel: {
             if process.isRunning { process.terminate() }
+        }
+    }
+
+    /// 逐行读输出。不用系统的 bytes.lines：它全局共用一条通道，两个对话同时回复时会互相堵住
+    private static func lines(of handle: FileHandle) -> AsyncStream<String> {
+        AsyncStream { continuation in
+            DispatchQueue(label: "offerpilot.agent.output").async {
+                var buffer = Data()
+                while case let chunk = handle.availableData, !chunk.isEmpty {
+                    buffer.append(chunk)
+                    while let newline = buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                        continuation.yield(String(decoding: buffer[..<newline], as: UTF8.self))
+                        buffer = Data(buffer[buffer.index(after: newline)...])
+                    }
+                }
+                if !buffer.isEmpty { continuation.yield(String(decoding: buffer, as: UTF8.self)) }
+                continuation.finish()
+            }
         }
     }
 

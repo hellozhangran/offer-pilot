@@ -16,6 +16,12 @@ enum TOMLValue {
         return nil
     }
 
+    /// 逐层合并，同名的以 other 为准
+    func merging(_ other: TOMLValue) -> TOMLValue {
+        guard case .table(let own) = self, case .table(let others) = other else { return other }
+        return .table(own.merging(others) { $0.merging($1) })
+    }
+
     /// 写回一行 TOML，用作命令行参数
     var inline: String {
         switch self {

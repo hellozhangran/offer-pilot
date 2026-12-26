@@ -2,6 +2,13 @@ import Foundation
 import Observation
 import SwiftData
 
+/// 用哪个程序的哪个模型
+struct AgentChoice: Identifiable {
+    let connection: AgentConnection
+    let model: AgentModel
+    var id: String { "\(connection.engine.rawValue)/\(model.id)" }
+}
+
 /// 对话总控：发消息、停止、重试、撤销，以及处理卡片上的点击
 @MainActor
 @Observable
@@ -10,32 +17,47 @@ final class ChatController {
 
     /// 正在进行的回复；key 是对话 id，切走再回来仍能看到进度
     private(set) var replies: [UUID: String] = [:]
-    /// 这台 Mac 上找到的接入方式；nil 表示还没检测完
+    /// 这台 Mac 上找到的程序；nil 表示还没检测完
     private(set) var connections: [AgentConnection]?
     private(set) var isDetecting = false
-    /// 用户选过的接入方式；没选过就用第一个
-    private(set) var selectedID: String?
-    /// 上次发送失败的接入方式，直到它再次发送成功
+    /// 用户选过的程序；没选过就用第一个
+    private(set) var selectedEngine: AgentEngine?
+    /// 每个程序选过的模型；没选过就跟终端的默认一致
+    private(set) var selectedModels: [String: String]
+    /// 上次发送失败的选择，直到它再次发送成功
     private(set) var failedIDs: Set<String> = []
-    /// 每张失败卡片当时用的接入方式；只在本次运行内记得
-    private(set) var failedRoutes: [UUID: String] = [:]
+    /// 每张失败卡片当时用的是哪个；只在本次运行内记得
+    private(set) var failedChoices: [UUID: String] = [:]
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var detection: Task<[AgentConnection], Never>?
-    private static let connectionKey = "agentConnection"
+    private static let engineKey = "agentEngine", modelsKey = "agentModels"
 
-    private init() { selectedID = UserDefaults.standard.string(forKey: Self.connectionKey) }
-
-    /// 当前要用的接入方式。选过的那条消失时返回 nil，不自动换：
-    /// 换一条就是把聊天内容发给另一家服务、花另一个账号的钱，要用户自己点
-    var connection: AgentConnection? {
-        guard let selectedID else { return connections?.first }
-        return connections?.first { $0.id == selectedID }
+    private init() {
+        selectedEngine = UserDefaults.standard.string(forKey: Self.engineKey).flatMap(AgentEngine.init)
+        selectedModels = UserDefaults.standard.dictionary(forKey: Self.modelsKey) as? [String: String] ?? [:]
     }
 
-    func select(_ connection: AgentConnection) {
-        selectedID = connection.id
-        UserDefaults.standard.set(connection.id, forKey: Self.connectionKey)
+    /// 所有能选的「程序 + 模型」
+    var choices: [AgentChoice] {
+        (connections ?? []).flatMap { connection in connection.models.map { AgentChoice(connection: connection, model: $0) } }
+    }
+
+    /// 当前要用的程序和模型。选过的程序消失时返回 nil，不自动换：
+    /// 换一个就是把聊天内容发给另一家、花另一份钱，要用户自己点
+    var choice: AgentChoice? {
+        guard let connection = selectedEngine.map({ engine in connections?.first { $0.engine == engine } }) ?? connections?.first
+        else { return nil }
+        let saved = connection.models.first { $0.id == selectedModels[connection.engine.rawValue] }
+        return AgentChoice(connection: connection, model: saved ?? connection.defaultModel)
+    }
+
+    func select(_ choice: AgentChoice) {
+        selectedEngine = choice.connection.engine
+        // 选的就是默认模型时不记死，用户以后在终端里换了默认，这里跟着换
+        selectedModels[choice.connection.engine.rawValue] = choice.model.isDefault ? nil : choice.model.id
+        UserDefaults.standard.set(choice.connection.engine.rawValue, forKey: Self.engineKey)
+        UserDefaults.standard.set(selectedModels, forKey: Self.modelsKey)
     }
 
     /// 检测本机 AI；同时多处调用只跑一次。refresh 用于用户刚改完配置或重新登录
@@ -83,7 +105,7 @@ final class ChatController {
         guard replies[id] == nil, let question = conversation.sortedMessages.last, question.isUser else { return }
         replies[id] = ""
         tasks[id] = Task {
-            var used: AgentConnection?
+            var used: AgentChoice?
             defer {
                 replies[id] = nil
                 tasks[id] = nil
@@ -91,18 +113,18 @@ final class ChatController {
             }
             do {
                 let found = await detect(refresh: refresh)
-                guard let connection else { throw found.isEmpty ? AgentError.notFound : AgentError.connectionLost }
-                used = connection
+                guard let choice else { throw found.isEmpty ? AgentError.notFound : AgentError.connectionLost }
+                used = choice
                 let pages = await JobPageFetcher.pages(in: question.text)
                 let ledger = JobLedger(context: context)
                 let jobs = ledger.jobs()
                 let prompt = AgentProtocol.prompt(messages: conversation.sortedMessages, jobs: jobs, pages: pages)
-                let raw = try await AgentRunner.run(connection, prompt: prompt) { soFar in
+                let raw = try await AgentRunner.run(choice.connection, model: choice.model.isDefault ? nil : choice.model.id, prompt: prompt) { soFar in
                     let visible = AgentProtocol.visibleText(soFar)
                     // 用 if 而不是直接赋值：结束后迟到的回调不能把状态写回来
                     Task { @MainActor in if self.replies[id] != nil { self.replies[id] = visible } }
                 }
-                failedIDs.remove(connection.id)
+                failedIDs.remove(choice.id)
                 finish(AgentProtocol.parse(raw), jobs: jobs, question: question, conversation: conversation, ledger: ledger)
             } catch {
                 if Task.isCancelled {
@@ -112,7 +134,7 @@ final class ChatController {
                     let message = ChatMessage(isUser: false, text: "", errorText: error.localizedDescription)
                     if let used {
                         failedIDs.insert(used.id)
-                        failedRoutes[message.id] = used.id
+                        failedChoices[message.id] = used.id
                     }
                     append(message, to: conversation, context: context)
                 }

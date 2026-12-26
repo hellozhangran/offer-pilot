@@ -223,17 +223,17 @@ struct UndoReceipt: View {
 /// 这条消息没发成功：说明原因，保证用户知道投递没被记录
 struct FailureCard: View {
     let detail: String
-    /// 刚失败的接入方式，不出现在「换一个 AI」里
+    /// 刚失败的程序和模型，不出现在「换一个 AI」里
     let failedID: String?
     /// 后面已经有新消息时不能再重发，只留说明
     let canRetry: Bool
-    /// 传 nil 表示原样重试，否则改用指定的接入方式
-    let onRetry: (AgentConnection?) -> Void
+    /// 传 nil 表示原样重试，否则改用指定的程序和模型
+    let onRetry: (AgentChoice?) -> Void
 
     private let chat = ChatController.shared
     @State private var isPicking = false
 
-    init(detail: String, failedID: String?, canRetry: Bool, onRetry: @escaping (AgentConnection?) -> Void) {
+    init(detail: String, failedID: String?, canRetry: Bool, onRetry: @escaping (AgentChoice?) -> Void) {
         self.detail = detail
         self.failedID = failedID
         self.canRetry = canRetry
@@ -255,7 +255,7 @@ struct FailureCard: View {
             if canRetry {
                 HStack(spacing: 10) {
                     Button("重试") { onRetry(nil) }.buttonStyle(PrimaryButtonStyle(horizontalPadding: 24))
-                    if isPicking || chat.connections?.contains(where: { $0.id != failedID }) == true { alternativeButton }
+                    if isPicking || chat.choices.contains(where: { $0.id != failedID }) { alternativeButton }
                 }
             }
         }

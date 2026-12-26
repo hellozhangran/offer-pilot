@@ -193,10 +193,10 @@ private struct AssistantContent: View {
         if let error = message.errorText {
             FailureCard(
                 detail: error,
-                failedID: chat.failedRoutes[message.id] ?? chat.connection?.id,
+                failedID: chat.failedChoices[message.id] ?? chat.choice?.id,
                 canRetry: message.conversation?.sortedMessages.last?.id == message.id
-            ) { connection in
-                if let connection { chat.select(connection) }
+            ) { choice in
+                if let choice { chat.select(choice) }
                 chat.retry(message, context: context)
             }
         } else {
