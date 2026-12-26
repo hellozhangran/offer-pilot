@@ -1,0 +1,148 @@
+import Foundation
+import Observation
+import SwiftData
+
+/// 对话总控：发消息、停止、重试、撤销，以及处理卡片上的点击
+@MainActor
+@Observable
+final class ChatController {
+    static let shared = ChatController()
+
+    /// 正在进行的回复；key 是对话 id，切走再回来仍能看到进度
+    private(set) var replies: [UUID: String] = [:]
+    /// 当前使用的 AI，记住上次的选择
+    var engine: AgentEngine {
+        didSet { UserDefaults.standard.set(engine.rawValue, forKey: Self.engineKey) }
+    }
+    /// 上一次回复失败时为 false，输入框旁显示「未连接」
+    private(set) var isConnected = true
+
+    @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
+    private static let engineKey = "agentEngine"
+
+    private init() {
+        engine = UserDefaults.standard.string(forKey: Self.engineKey).flatMap(AgentEngine.init) ?? .codex
+    }
+
+    func isReplying(_ conversation: Conversation) -> Bool { replies[conversation.id] != nil }
+
+    /// 发一条消息；conversation 为空时新建对话并返回
+    @discardableResult
+    func send(_ text: String, attachment: Attachment?, to conversation: Conversation?, context: ModelContext) -> Conversation {
+        let target = conversation ?? Conversation()
+        if conversation == nil { context.insert(target) }
+        append(ChatMessage(isUser: true, text: text, attachment: attachment), to: target, context: context)
+        reply(in: target, context: context)
+        return target
+    }
+
+    /// 停止回复；已经出来的文字保留，但不改看板
+    func stop(_ conversation: Conversation) { tasks[conversation.id]?.cancel() }
+
+    /// 失败后重试：去掉失败提示，用原来的话再问一次
+    func retry(_ message: ChatMessage, context: ModelContext) {
+        guard let conversation = message.conversation, !isReplying(conversation) else { return }
+        conversation.messages.removeAll { $0.id == message.id }
+        context.delete(message)
+        reply(in: conversation, context: context)
+    }
+
+    /// 跑一轮：抓链接 → 问 AI → 改看板 → 落库
+    private func reply(in conversation: Conversation, context: ModelContext) {
+        let id = conversation.id
+        guard replies[id] == nil, let question = conversation.sortedMessages.last, question.isUser else { return }
+        let engine = engine
+        replies[id] = ""
+        tasks[id] = Task {
+            defer {
+                replies[id] = nil
+                tasks[id] = nil
+                try? context.save()
+            }
+            do {
+                let pages = await JobPageFetcher.pages(in: question.text)
+                let ledger = JobLedger(context: context)
+                let jobs = ledger.jobs()
+                let prompt = AgentProtocol.prompt(messages: conversation.sortedMessages, jobs: jobs, pages: pages)
+                let raw = try await AgentRunner.run(engine, prompt: prompt) { soFar in
+                    let visible = AgentProtocol.visibleText(soFar)
+                    // 用 if 而不是直接赋值：结束后迟到的回调不能把状态写回来
+                    Task { @MainActor in if self.replies[id] != nil { self.replies[id] = visible } }
+                }
+                isConnected = true
+                finish(AgentProtocol.parse(raw), jobs: jobs, question: question, conversation: conversation, ledger: ledger)
+            } catch {
+                if Task.isCancelled {
+                    let partial = replies[id] ?? ""
+                    append(ChatMessage(isUser: false, text: partial.isEmpty ? "已停止回复。" : partial), to: conversation, context: context)
+                } else {
+                    isConnected = false
+                    let message = ChatMessage(isUser: false, text: "", errorText: error.localizedDescription)
+                    append(message, to: conversation, context: context)
+                }
+            }
+        }
+    }
+
+    /// 回复成功：执行看板操作并存下消息；标题只在第一次命名
+    private func finish(
+        _ reply: AgentReply, jobs: [JobApplication], question: ChatMessage, conversation: Conversation, ledger: JobLedger
+    ) {
+        var payload = ledger.apply(reply.operations, jobs: jobs, userText: question.text, in: conversation)
+        if reply.isMalformed { payload.problem = "这次没能更新到看板，请再说一次。" }
+        let message = ChatMessage(isUser: false, text: reply.text)
+        message.payload = payload
+        append(message, to: conversation, context: ledger.context)
+        if conversation.title == Conversation.untitled {
+            let fallback = question.text.isEmpty ? question.attachmentName ?? Conversation.untitled : question.text
+            conversation.title = String((reply.title.flatMap { $0.isEmpty ? nil : $0 } ?? fallback).prefix(24))
+        }
+    }
+
+    private func append(_ message: ChatMessage, to conversation: Conversation, context: ModelContext) {
+        context.insert(message)
+        message.conversation = conversation
+        conversation.updatedAt = .now
+        try? context.save()
+    }
+
+    // MARK: - 卡片上的操作
+
+    /// 撤销这条消息带来的改动
+    func undo(_ message: ChatMessage, context: ModelContext) {
+        var payload = message.payload
+        guard payload.undo == .available, !payload.changes.isEmpty else { return }
+        payload.undo = JobLedger(context: context).undo(payload.changes) ? .done : .blocked
+        message.payload = payload
+        try? context.save()
+    }
+
+    /// 链接预览点「记为待投」；撤销之后可以再点一次
+    func savePreview(_ message: ChatMessage, context: ModelContext) {
+        var payload = message.payload
+        guard let preview = payload.preview, payload.changes.isEmpty || payload.undo == .done,
+              let conversation = message.conversation else { return }
+        payload.changes = [JobLedger(context: context).add(
+            company: preview.company, title: preview.title, url: preview.url, status: .wishlist, appliedAt: nil, in: conversation
+        )]
+        payload.undo = .available
+        message.payload = payload
+        try? context.save()
+    }
+
+    /// 多个岗位里选定一个，再更新它
+    func choose(_ job: JobApplication, in message: ChatMessage, context: ModelContext) {
+        var payload = message.payload
+        guard let question = payload.question, payload.changes.isEmpty, let conversation = message.conversation else { return }
+        let change = JobLedger(context: context).update(
+            job, status: question.newStatus, title: nil, url: nil, appliedAt: nil, in: conversation
+        )
+        if let change {
+            payload.changes = [change]
+        } else {
+            payload.problem = "这个岗位已经是「\(question.newStatus.title)」了，不用更新。"
+        }
+        message.payload = payload
+        try? context.save()
+    }
+}

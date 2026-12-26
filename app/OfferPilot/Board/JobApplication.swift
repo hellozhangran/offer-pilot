@@ -32,6 +32,10 @@ final class JobApplication {
     var statusRaw: String
     var createdAt: Date
     var updatedAt: Date
+    /// 投递日期，来自对话里的「昨天投了」等说法
+    var appliedAt: Date?
+    /// 最初记下这条的对话，跨对话更新时用来标明来源
+    var sourceConversationID: UUID?
 
     init(company: String, title: String, jobURL: String = "", status: ApplicationStatus = .wishlist) {
         self.id = UUID()

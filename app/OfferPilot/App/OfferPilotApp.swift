@@ -17,6 +17,6 @@ struct OfferPilotApp: App {
         // 隐藏标题栏，内容铺满窗口（Codex 风格）
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
-        .modelContainer(for: JobApplication.self)
+        .modelContainer(for: [JobApplication.self, Conversation.self])
     }
 }
