@@ -124,7 +124,7 @@ private final class FollowState {
     }
 }
 
-/// 字幕窗内容：深色半透明面板，每句英文原文 + 中文译文，正在说的英文灰色斜体
+/// 字幕窗内容：深色半透明面板，每句英文原文 + 中文译文，正在说的英文白色斜体带光标
 /// 占满后最新一句保持在窗口中间，下面留白
 struct SubtitleOverlayView: View {
     private let session = LiveSubtitleSession.shared
@@ -139,7 +139,7 @@ struct SubtitleOverlayView: View {
     private static let longSentenceBottom = 0.7
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 20) {
             statusBar
             GeometryReader { viewport in
                 ScrollViewReader { proxy in
@@ -166,22 +166,22 @@ struct SubtitleOverlayView: View {
                 }
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 23)
+        .padding(.vertical, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.black.opacity(0.78))
+                .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.86))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 1)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 1)
         )
     }
 
-    /// 所有字幕：已定稿的 + 正在说的这句（英文灰色斜体 + 边说边翻的临时中文）
+    /// 所有字幕：已定稿的 + 正在说的这句（英文白色斜体 + 光标 + 边说边翻的临时中文）
     private var sentences: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 28) {
             if session.latestID == nil {
                 Text(session.isRunning ? "等待面试官说话…" : "点「开始字幕」后，面试官的英文会在这里实时翻译成中文")
                     .font(.system(size: 15))
@@ -192,14 +192,14 @@ struct SubtitleOverlayView: View {
             }
             if !session.partial.isEmpty {
                 sentence(id: session.currentID) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(session.partial)
-                            .font(.system(size: 26).italic())
-                            .foregroundStyle(.white.opacity(0.5))
+                    VStack(alignment: .leading, spacing: 4) {
+                        (Text(session.partial).font(.system(size: 26).italic()).foregroundColor(.white)
+                            + Text(" |").font(.system(size: 26, weight: .medium))
+                                .foregroundColor(Color(red: 1, green: 0.52, blue: 0.4)))
                         if !session.partialChinese.isEmpty {
                             Text(session.partialChinese)
                                 .font(.system(size: 19, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(.white)
                         }
                     }
                 }
@@ -264,10 +264,10 @@ struct SubtitleOverlayView: View {
 
     /// 顶部状态条：聆听状态 + 引擎名 + 快捷键提示
     private var statusBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Circle()
-                .fill(session.isRunning ? Color.green : Color.gray)
-                .frame(width: 6, height: 6)
+                .fill(session.isRunning ? Color(red: 0.38, green: 0.83, blue: 0.67) : Color.gray)
+                .frame(width: 7, height: 7)
             Text(session.isRunning ? "正在聆听 · \(session.engineName)" : "未开始")
             if let error = session.errorMessage {
                 Text("· \(error)")
@@ -278,8 +278,8 @@ struct SubtitleOverlayView: View {
             Spacer()
             Text("⌃⌥S 隐藏")
         }
-        .font(.system(size: 11))
-        .foregroundStyle(.white.opacity(0.5))
+        .font(.system(size: 12))
+        .foregroundStyle(.white.opacity(0.65))
     }
 }
 
@@ -288,7 +288,7 @@ private struct LineView: View {
     let line: SubtitleLine
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(line.english)
                 .font(.system(size: 26))
                 .foregroundStyle(.white.opacity(0.6))

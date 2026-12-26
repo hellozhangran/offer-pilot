@@ -42,13 +42,13 @@ struct RootView: View {
 
             Group {
                 switch section {
-                case .board: BoardView(onAdd: startAdd)
+                case .board: BoardView()
                 case .subtitles: SubtitleControlView { section = .settings }
                 case .settings: SettingsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.content)
+            .background(Theme.paper)
         }
         // 折叠按钮与红绿灯同一行：展开时贴侧栏右上角，收起时跟在红绿灯右侧
         .overlay(alignment: .topLeading) {
@@ -110,7 +110,7 @@ private struct Sidebar: View {
         .padding(.horizontal, 10)
         .frame(width: Sidebar.width)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.sidebar)
+        .background(Theme.side)
     }
 }
 
@@ -176,11 +176,11 @@ private struct SidebarAddButtonStyle: ButtonStyle {
             .padding(.vertical, 9)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(configuration.isPressed ? Theme.hover : Theme.content)
+                    .fill(configuration.isPressed ? Theme.hover : Theme.paper)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Theme.border, lineWidth: 1)
+                    .stroke(Theme.edge, lineWidth: 1)
             )
     }
 }

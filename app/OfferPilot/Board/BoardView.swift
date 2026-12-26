@@ -1,43 +1,58 @@
 import SwiftUI
 import SwiftData
 
-/// 投递看板页：标题 + 按状态分列的看板，卡片可拖到其他列改状态
+/// 投递看板页：对话里记下的岗位按状态分成 7 列，卡片可拖到其他列改状态
 struct BoardView: View {
-    let onAdd: () -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \JobApplication.createdAt, order: .reverse) private var applications: [JobApplication]
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            PageHeader(title: "投递看板", subtitle: "共 \(applications.count) 个岗位")
-                .padding(.horizontal, 40)
+    private static let columnSpacing: CGFloat = 10
+    private static let sidePadding: CGFloat = 24
+    /// 列宽下限；窗口再窄就横向滚动
+    private static let minColumnWidth: CGFloat = 138
 
-            if applications.isEmpty {
-                EmptyStateView(icon: "tray", message: "还没有投递记录", actionTitle: "新增岗位", action: onAdd)
-                    .padding(.top, 80)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("投递看板")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text("\(applications.count) 条记录")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
                 Spacer()
-            } else {
-                columns
+                Text("拖动卡片更新进度，右键删除")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.muted)
             }
+            .padding(.top, 24)
+            .frame(height: 110)
+            .padding(.horizontal, Self.sidePadding)
+
+            columns
         }
-        .padding(.top, 56)
     }
 
-    /// 横向滚动的状态列
+    /// 7 列平分宽度，一屏放下
     private var columns: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(ApplicationStatus.allCases) { status in
-                    BoardColumn(
-                        status: status,
-                        items: applications.filter { $0.status == status },
-                        onDrop: { id in move(id: id, to: status) },
-                        onDelete: { context.delete($0) }
-                    )
+        GeometryReader { geo in
+            let count = CGFloat(ApplicationStatus.allCases.count)
+            let available = geo.size.width - Self.sidePadding * 2 - Self.columnSpacing * (count - 1)
+            let width = max(Self.minColumnWidth, available / count)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Self.columnSpacing) {
+                    ForEach(ApplicationStatus.allCases) { status in
+                        BoardColumn(
+                            status: status,
+                            items: applications.filter { $0.status == status },
+                            onDrop: { id in move(id: id, to: status) },
+                            onDelete: { context.delete($0) }
+                        )
+                        .frame(width: width, height: max(0, geo.size.height - 24))
+                    }
                 }
+                .padding(.horizontal, Self.sidePadding)
             }
-            .padding(.horizontal, 40)
-            .padding(.bottom, 24)
         }
     }
 
@@ -58,29 +73,37 @@ private struct BoardColumn: View {
     @State private var isTargeted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(status.title).font(.system(size: 13, weight: .semibold))
-                Text("\(items.count)").font(.system(size: 13)).foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Circle().fill(status.color).frame(width: 8, height: 8)
+                Text(status.title)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: 0)
+                Text("\(items.count)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.muted)
             }
-            .padding(.horizontal, 4)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 10)
+            .frame(height: 40)
 
-            ForEach(items) { item in
-                BoardCard(item: item)
-                    .draggable(item.id.uuidString)
-                    .contextMenu {
-                        Button("删除", role: .destructive) { onDelete(item) }
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 8) {
+                    ForEach(items) { item in
+                        BoardCard(item: item)
+                            .draggable(item.id.uuidString)
+                            .contextMenu {
+                                Button("删除", role: .destructive) { onDelete(item) }
+                            }
                     }
+                }
+                .padding(.horizontal, 6)
+                .padding(.bottom, 6)
             }
-            Spacer(minLength: 0)
         }
-        .padding(10)
-        .frame(width: 220)
-        .frame(minHeight: 420, alignment: .top)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isTargeted ? Theme.selected : Theme.column)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isTargeted ? Theme.track : Theme.lane)
         )
         // 一次只处理第一个拖入的 id
         .dropDestination(for: String.self) { ids, _ in
@@ -90,21 +113,27 @@ private struct BoardColumn: View {
     }
 }
 
-/// 单张岗位卡片：白底细边框，无阴影
+/// 单张岗位卡片：首字母色块 + 公司 + 岗位名（没有就提示待补充）
 private struct BoardCard: View {
     let item: JobApplication
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(item.company).font(.system(size: 13, weight: .semibold))
-            Text(item.title).font(.system(size: 12)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                CompanyAvatar(company: item.company, size: 24, radius: 7)
+                Text(item.company)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+            }
+            Text(item.displayTitle)
+                .font(.system(size: item.title.isEmpty ? 12 : 12.5))
+                .foregroundStyle(item.title.isEmpty ? Theme.muted : Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.content))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.border, lineWidth: 1)
-        )
+        .cardSurface(radius: 10, shadow: true)
     }
 }
 

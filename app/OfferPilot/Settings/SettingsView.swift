@@ -9,41 +9,75 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                PageHeader(title: "设置", subtitle: "Key 只保存在本机：~/Library/Application Support/OfferPilot/config.json")
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("设置").font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.text)
+                    Spacer()
+                    Label("密钥仅保存在这台 Mac 上", systemImage: "lock")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(height: 36)
+                .padding(.bottom, 30)
 
-                Card(title: "翻译 · DeepSeek") {
-                    Field(title: "API Key", caption: "把面试官的英文翻成中文。platform.deepseek.com 获取") {
+                group("字幕翻译", provider: "DeepSeek", caption: "在 platform.deepseek.com 获取密钥。") {
+                    SettingField(title: "API Key") {
                         SecureField("sk-...", text: $store.config.deepseekKey)
                     }
-                    Field(title: "模型", caption: "默认 deepseek-flash（关闭思考模式，首字约 0.3 秒）") {
+                    SettingField(title: "模型") {
                         TextField("deepseek-flash", text: $store.config.deepseekModel)
                     }
                 }
+                .padding(.bottom, 30)
 
-                Card(title: "语音识别 · Deepgram（可选）") {
-                    Field(title: "API Key", caption: "填了就用 Deepgram 云端流式识别（更准、断句更好）；不填用 Apple 本地识别。console.deepgram.com 注册即有免费额度") {
-                        SecureField("Deepgram API Key", text: $store.config.deepgramKey)
+                group("语音识别", provider: "Deepgram", caption: "留空时使用 Apple 本地识别。可在 console.deepgram.com 获取密钥。") {
+                    SettingField(title: "API Key") {
+                        SecureField("选填", text: $store.config.deepgramKey)
                     }
                 }
+                .padding(.bottom, 28)
 
                 HStack(spacing: 10) {
-                    Button("保存", action: save)
-                        .buttonStyle(PrimaryButtonStyle())
+                    if let status {
+                        Text(status)
+                            .font(.system(size: 13))
+                            .foregroundStyle(statusIsError ? Theme.red : Theme.secondary)
+                            .textSelection(.enabled)
+                    }
+                    Spacer()
                     Button(testing ? "测试中…" : "测试翻译") { Task { await testTranslation() } }
                         .buttonStyle(OutlineButtonStyle())
                         .disabled(testing)
-                }
-                if let status {
-                    Text(status)
-                        .font(.system(size: 12))
-                        .foregroundStyle(statusIsError ? .red : .secondary)
-                        .textSelection(.enabled)
+                    Button("保存", action: save)
+                        .buttonStyle(PrimaryButtonStyle(horizontalPadding: 28))
                 }
             }
-            .padding(.top, 56)
-            .padding(.horizontal, 40)
-            .padding(.bottom, 40)
+            .frame(maxWidth: 720)
+            .padding(.top, 52)
+            .padding(.horizontal, 32)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// 一组设置：标题 + 服务商 + 浅灰分组，说明文字和输入框左对齐
+    private func group<Content: View>(
+        _ title: String, provider: String, caption: String, @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(provider).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.secondary)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                content()
+                Text(caption)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.leading, SettingFieldLayout.titleWidth)
+            }
+            .padding(22)
+            .groupSurface()
         }
     }
 
@@ -84,20 +118,29 @@ struct SettingsView: View {
     }
 }
 
-/// 设置项：标题 + 输入框 + 说明
-private struct Field<Input: View>: View {
+private enum SettingFieldLayout {
+    /// 左侧标题列宽，说明文字按它缩进
+    static let titleWidth: CGFloat = 142
+}
+
+/// 设置项：左标题 + 右输入框
+private struct SettingField<Input: View>: View {
     let title: String
-    let caption: String
     @ViewBuilder let input: Input
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 13, weight: .medium))
-            input.textFieldStyle(.roundedBorder)
-            Text(caption)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 0) {
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .frame(width: SettingFieldLayout.titleWidth, alignment: .leading)
+            input
+                .textFieldStyle(.plain)
+                .font(.system(size: 14))
+                .padding(.horizontal, 13)
+                .frame(height: 40)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.edge, lineWidth: 1))
         }
     }
 }

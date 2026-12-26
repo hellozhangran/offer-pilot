@@ -1,89 +1,110 @@
 import SwiftUI
 
-/// 页面标题栏：左侧大标题，右侧可选黑色主按钮（对应「自动化任务」+「新建」）
-struct PageHeader: View {
-    let title: String
-    var subtitle: String? = nil
-    var actionTitle: String? = nil
-    var actionIcon: String? = nil
-    var action: (() -> Void)? = nil
-
-    var body: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 22, weight: .semibold))
-                if let subtitle {
-                    Text(subtitle).font(.system(size: 13)).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if let actionTitle, let action {
-                Button(action: action) {
-                    if let actionIcon {
-                        Label(actionTitle, systemImage: actionIcon)
-                    } else {
-                        Text(actionTitle)
-                    }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-        }
-    }
-}
-
-/// 空状态：浅色圆底图标 + 灰色提示 + 描边按钮（对应「没有已开启的自动化任务」）
-struct EmptyStateView: View {
-    let icon: String
-    let message: String
-    var actionTitle: String? = nil
-    var action: (() -> Void)? = nil
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: icon)
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.tertiary)
-                .frame(width: 96, height: 96)
-                .background(Circle().fill(Theme.column))
-            Text(message)
-                .font(.system(size: 14))
-                .foregroundStyle(.secondary)
-            if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .buttonStyle(OutlineButtonStyle())
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// 主按钮：黑底白字圆角矩形（深色模式自动反色）
+/// 主按钮：黑底白字（深色模式反色），默认高 36
 struct PrimaryButtonStyle: ButtonStyle {
+    var height: CGFloat = 36
+    var horizontalPadding: CGFloat = 18
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(Theme.content)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary))
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .foregroundStyle(Theme.onBlack)
+            .padding(.horizontal, horizontalPadding)
+            .frame(height: height)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.black))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.75 : isEnabled ? 1 : 0.4)
     }
 }
 
-/// 次按钮：白底细边框
+/// 次按钮：白底细描边
 struct OutlineButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 22)
+            .frame(height: 36)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(configuration.isPressed ? Theme.hover : Theme.content)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(configuration.isPressed ? Theme.hover : Theme.field)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Theme.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.edge, lineWidth: 1)
             )
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.4)
+    }
+}
+
+/// 公司首字母色块
+struct CompanyAvatar: View {
+    let company: String
+    let size: CGFloat
+    let radius: CGFloat
+
+    var body: some View {
+        let colors = Theme.avatar(for: company)
+        Text(company.prefix(1).uppercased())
+            .font(.system(size: size >= 32 ? 14 : 13, weight: .bold))
+            .foregroundStyle(colors.foreground)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(colors.background))
+    }
+}
+
+/// 状态圆点 + 状态名
+struct StatusLabel: View {
+    let status: ApplicationStatus
+    /// 状态变更里的旧状态用灰色字
+    var dimmed = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(status.color).frame(width: 7, height: 7)
+            Text(status.title)
+                .font(.system(size: 13, weight: dimmed ? .regular : .medium))
+                .foregroundStyle(dimmed ? Theme.secondary : Theme.text)
+        }
+    }
+}
+
+extension View {
+    /// 白卡片：底色 + 1pt 内描边，可带一层很浅的阴影
+    func cardSurface(radius: CGFloat, shadow: Bool = false) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Theme.card)
+                .shadow(color: shadow ? Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.065) : .clear, radius: 1.5, y: 1)
+        )
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+    }
+
+    /// 浅灰分组底
+    func groupSurface(radius: CGFloat = 14) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.group))
+    }
+}
+
+/// 红色提示条
+struct AlertBanner: View {
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 12))
+            Text(message)
+                .font(.system(size: 13))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+        .foregroundStyle(Theme.red)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.alert))
     }
 }

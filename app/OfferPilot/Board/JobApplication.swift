@@ -44,6 +44,9 @@ final class JobApplication {
         self.updatedAt = .now
     }
 
+    /// 界面上显示的岗位名；对话里没提到岗位时先留空，提示待补充
+    var displayTitle: String { title.isEmpty ? "岗位名待补充" : title }
+
     var status: ApplicationStatus {
         get { ApplicationStatus(rawValue: statusRaw) ?? .wishlist }
         set {
