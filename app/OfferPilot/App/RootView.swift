@@ -1,54 +1,30 @@
 import SwiftUI
 import SwiftData
 
-/// 模块导航项
-enum AppSection: String, CaseIterable, Identifiable {
+/// 右侧显示的页面
+enum AppSection: Equatable {
+    /// nil 是还没开口的新对话
+    case chat(UUID?)
     case board
     case subtitles
     case settings
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .board: return "投递看板"
-        case .subtitles: return "面试字幕"
-        case .settings: return "设置"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .board: return "rectangle.split.3x1"
-        case .subtitles: return "captions.bubble"
-        case .settings: return "gearshape"
-        }
-    }
 }
 
-/// 主界面：左侧单层侧栏 + 右侧白色页面（标题栏隐藏，内容铺到顶部）
+/// 主界面：左侧单层侧栏 + 右侧页面（标题栏隐藏，内容铺到顶部）；打开就是新对话
 struct RootView: View {
-    @Environment(\.modelContext) private var context
-    @State private var section: AppSection = .board
-    @State private var showingAdd = false
+    @State private var section = AppSection.chat(nil)
     @State private var sidebarVisible = true
+    @Query(sort: \Conversation.updatedAt, order: .reverse) private var conversations: [Conversation]
 
     var body: some View {
         HStack(spacing: 0) {
             if sidebarVisible {
-                Sidebar(selection: $section, onAdd: startAdd)
+                Sidebar(selection: $section, conversations: conversations)
                     .transition(.move(edge: .leading))
             }
-
-            Group {
-                switch section {
-                case .board: BoardView()
-                case .subtitles: SubtitleControlView { section = .settings }
-                case .settings: SettingsView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.paper)
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(Theme.paper)
         }
         // 折叠按钮与红绿灯同一行：展开时贴侧栏右上角，收起时跟在红绿灯右侧
         .overlay(alignment: .topLeading) {
@@ -56,59 +32,98 @@ struct RootView: View {
                 withAnimation(.easeInOut(duration: 0.2)) { sidebarVisible.toggle() }
             }
             .padding(.top, 7)
-            .padding(.leading, sidebarVisible ? Sidebar.width - 36 : 80)
+            .padding(.leading, sidebarVisible ? Sidebar.width - 44 : 80)
         }
         .ignoresSafeArea()
-        .sheet(isPresented: $showingAdd) {
-            AddApplicationSheet { company, title, url in
-                context.insert(JobApplication(company: company, title: title, jobURL: url))
-            }
-        }
     }
 
-    /// 新增岗位：切到看板并弹出表单
-    private func startAdd() {
-        section = .board
-        showingAdd = true
+    @ViewBuilder private var page: some View {
+        switch section {
+        case .chat(let id):
+            ChatView(
+                conversation: conversations.first { $0.id == id },
+                // 侧栏收起后标题要让开红绿灯和折叠按钮
+                titleInset: sidebarVisible ? 32 : 116
+            ) { section = .chat($0.id) }
+                // 换对话时重置输入框和滚动位置
+                .id(id)
+        case .board: BoardView()
+        case .subtitles: SubtitleControlView { section = .settings }
+        case .settings: SettingsView()
+        }
     }
 }
 
-/// 左侧栏：Logo + 新增岗位大按钮 + 模块导航
+/// 左侧栏：Logo + 新建对话 + 看板（有数据才出现）+ 面试字幕 + 历史对话 + 底部设置
 private struct Sidebar: View {
-    static let width: CGFloat = 240
+    static let width: CGFloat = 206
 
     @Binding var selection: AppSection
-    let onAdd: () -> Void
+    let conversations: [Conversation]
+    @Query private var jobs: [JobApplication]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image("LogoMark")
-                    .resizable()
-                    .frame(width: 20, height: 20)
+                Image("LogoMark").resizable().frame(width: 24, height: 24)
                 Text("OfferPilot")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 21, weight: .bold))
+                    .kerning(-0.65)
+                    .foregroundStyle(Theme.text)
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 16)
+            .padding(.leading, 6)
+            .frame(height: 54)
 
-            Button(action: onAdd) {
-                Label("新增岗位", systemImage: "plus.circle")
+            Button { selection = .chat(nil) } label: {
+                Label("新建对话", systemImage: "plus").frame(maxWidth: .infinity)
             }
-            .buttonStyle(SidebarAddButtonStyle())
-            .padding(.bottom, 12)
+            .buttonStyle(PrimaryButtonStyle(height: 38, horizontalPadding: 0))
+            .padding(.top, 10)
+            .padding(.bottom, 20)
 
-            ForEach(AppSection.allCases) { item in
-                NavRow(icon: item.icon, title: item.title, isSelected: selection == item) {
-                    selection = item
+            VStack(spacing: 4) {
+                // 还没记下任何岗位时不出现；正停在看板页时保留，避免删完最后一张卡片入口突然消失
+                if !jobs.isEmpty || selection == .board {
+                    NavRow(icon: "rectangle.split.3x1", title: "投递看板", count: jobs.count, isSelected: selection == .board) {
+                        selection = .board
+                    }
+                }
+                NavRow(icon: "captions.bubble", title: "面试字幕", isSelected: selection == .subtitles) {
+                    selection = .subtitles
                 }
             }
-            Spacer()
+
+            if conversations.isEmpty {
+                Spacer()
+            } else {
+                Text("历史对话")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.leading, 12)
+                    .frame(height: 24)
+                    .padding(.top, 26)
+                    .padding(.bottom, 4)
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 4) {
+                        ForEach(conversations) { conversation in
+                            NavRow(title: conversation.title, isSelected: selection == .chat(conversation.id)) {
+                                selection = .chat(conversation.id)
+                            }
+                        }
+                    }
+                    // 给选中行的阴影留位置，否则会被裁掉
+                    .padding(.vertical, 2)
+                }
+                .padding(.bottom, 10)
+            }
+
+            NavRow(icon: "gearshape", title: "设置", isSelected: selection == .settings) { selection = .settings }
         }
         // 顶部留出红绿灯按钮的位置
-        .padding(.top, 46)
-        .padding(.horizontal, 10)
-        .frame(width: Sidebar.width)
+        .padding(.top, 48)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 18)
+        .frame(width: Self.width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.side)
     }
@@ -123,11 +138,10 @@ private struct SidebarToggleButton: View {
         Button(action: action) {
             Image(systemName: "sidebar.left")
                 .font(.system(size: 15))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .frame(width: 28, height: 26)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(hovering ? Theme.hover : .clear)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? Theme.hover : .clear)
                 )
                 .contentShape(Rectangle())
         }
@@ -138,10 +152,11 @@ private struct SidebarToggleButton: View {
     }
 }
 
-/// 侧栏导航行：选中灰底，悬停浅灰底
+/// 侧栏的一行：导航项带图标，历史对话只有标题；选中是带浅阴影的白底
 private struct NavRow: View {
-    let icon: String
+    var icon: String?
     let title: String
+    var count: Int?
     let isSelected: Bool
     let action: () -> Void
     @State private var hovering = false
@@ -149,38 +164,30 @@ private struct NavRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: icon).frame(width: 18)
-                Text(title)
+                if let icon { Image(systemName: icon).font(.system(size: 14)).frame(width: 17) }
+                Text(title).lineLimit(1)
+                Spacer(minLength: 0)
+                if let count {
+                    Text("\(count)").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.muted)
+                }
             }
-            .font(.system(size: 14))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? Theme.selected : hovering ? Theme.hover : .clear)
-            )
+            .font(.system(size: icon == nil ? 13 : 14, weight: isSelected ? .medium : .regular))
+            .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
+            .padding(.horizontal, 12)
+            .frame(height: icon == nil ? 36 : 38)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Theme.selected)
+                        .shadow(color: Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.065), radius: 1.5, y: 1)
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                } else if hovering {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.hover)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-    }
-}
-
-/// 侧栏顶部的通栏白色按钮（对应「新会话」）
-private struct SidebarAddButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .medium))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(configuration.isPressed ? Theme.hover : Theme.paper)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Theme.edge, lineWidth: 1)
-            )
     }
 }

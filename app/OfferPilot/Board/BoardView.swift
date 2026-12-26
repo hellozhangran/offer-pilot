@@ -136,34 +136,3 @@ private struct BoardCard: View {
         .cardSurface(radius: 10, shadow: true)
     }
 }
-
-/// 新增岗位表单
-struct AddApplicationSheet: View {
-    let onSave: (String, String, String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var company = ""
-    @State private var title = ""
-    @State private var url = ""
-
-    var body: some View {
-        Form {
-            TextField("公司", text: $company)
-            TextField("岗位", text: $title)
-            TextField("链接（可选）", text: $url)
-        }
-        .padding()
-        .frame(width: 360)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("保存") {
-                    onSave(company, title, url)
-                    dismiss()
-                }
-                .disabled(company.isEmpty || title.isEmpty)
-            }
-        }
-    }
-}
