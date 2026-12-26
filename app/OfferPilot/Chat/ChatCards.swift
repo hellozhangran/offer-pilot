@@ -223,7 +223,9 @@ struct UndoReceipt: View {
 /// 连不上 AI：说明原因，保证用户知道投递没被记录
 struct FailureCard: View {
     let detail: String
-    let onRetry: () -> Void
+    let alternatives: [AgentConnection]
+    /// 传 nil 表示原样重试，否则改用指定的接入方式
+    let onRetry: (AgentConnection?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -237,7 +239,20 @@ struct FailureCard: View {
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-            Button("重试", action: onRetry).buttonStyle(OutlineButtonStyle())
+            HStack(spacing: 10) {
+                Button("重试") { onRetry(nil) }.buttonStyle(OutlineButtonStyle())
+                if !alternatives.isEmpty {
+                    Menu {
+                        ForEach(alternatives) { connection in Button(connection.title) { onRetry(connection) } }
+                    } label: {
+                        Text("换一个 AI 重试")
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(OutlineButtonStyle())
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                }
+            }
         }
         .padding(18)
         .frame(maxWidth: 552, alignment: .leading)

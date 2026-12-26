@@ -183,10 +183,18 @@ private struct AssistantContent: View {
     @Environment(\.modelContext) private var context
     private let chat = ChatController.shared
 
+    /// 失败时可以改用的其他接入方式；刚失败过的不推荐
+    private var alternatives: [AgentConnection] {
+        (chat.connections ?? []).filter { $0.id != chat.connection?.id && !chat.failedIDs.contains($0.id) }
+    }
+
     var body: some View {
         let payload = message.payload
         if let error = message.errorText {
-            FailureCard(detail: error) { chat.retry(message, context: context) }
+            FailureCard(detail: error, alternatives: alternatives) { connection in
+                if let connection { chat.select(connection) }
+                chat.retry(message, context: context)
+            }
         } else {
             if !message.text.isEmpty { MessageText(message.text) }
             if let preview = payload.preview {

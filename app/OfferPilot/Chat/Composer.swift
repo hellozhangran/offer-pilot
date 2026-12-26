@@ -7,7 +7,7 @@ struct Composer: View {
     let onSend: (String, Attachment?) -> Void
     let onStop: () -> Void
 
-    @Bindable private var chat = ChatController.shared
+    private let chat = ChatController.shared
     @State private var text = ""
     @State private var attachment: Attachment?
     @State private var attachmentError: String?
@@ -71,21 +71,30 @@ struct Composer: View {
                 .shadow(color: Color(red: 0.05, green: 0.07, blue: 0.12).opacity(0.055), radius: 8, y: 4)
         )
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.edge, lineWidth: 1))
-        .onAppear { isFocused = true }
+        // 发出第一句会换成新页面：等旧输入框退场后再要焦点，否则会被它一起带走
+        .onAppear { DispatchQueue.main.async { isFocused = true } }
+        .task { await chat.detect() }
         .fileImporter(isPresented: $isPickingFile, allowedContentTypes: AttachmentReader.types, onCompletion: attach)
     }
 
-    /// 当前 AI；点开可切换
+    /// 当前 AI；点开列出这台 Mac 上找到的全部接入方式
     private var enginePicker: some View {
-        Menu {
-            Picker("使用的 AI", selection: $chat.engine) {
-                ForEach(AgentEngine.allCases) { Text($0.title).tag($0) }
+        let current = chat.connection
+        let isFailed = current.map { chat.failedIDs.contains($0.id) } ?? (chat.connections != nil)
+        return Menu {
+            ForEach(chat.connections ?? []) { connection in
+                Toggle(connection.title, isOn: Binding(
+                    get: { connection.id == current?.id },
+                    set: { _ in chat.select(connection) }
+                ))
             }
-            .pickerStyle(.inline)
+            if chat.connections?.isEmpty == true { Text("没有找到 Codex 或 Claude Code") }
+            Divider()
+            Button("重新检测") { Task { await chat.detect(refresh: true) } }
         } label: {
             HStack(spacing: 7) {
-                Circle().fill(chat.isConnected ? Theme.muted : Theme.red).frame(width: 6, height: 6)
-                Text(chat.engine.title + (chat.isConnected ? "" : " · 未连接"))
+                Circle().fill(isFailed ? Theme.red : Theme.muted).frame(width: 6, height: 6)
+                Text(pickerTitle(current, isFailed: isFailed))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.secondary)
             }
@@ -95,7 +104,13 @@ struct Composer: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("切换本机 AI")
+        .help(current.map { "\($0.title)，点击切换" } ?? "选择本机 AI")
+    }
+
+    private func pickerTitle(_ current: AgentConnection?, isFailed: Bool) -> String {
+        guard chat.connections != nil else { return "正在查找本机 AI…" }
+        guard let current else { return chat.connections?.isEmpty == true ? "未找到本机 AI" : "请选择 AI" }
+        return current.engine.title + (isFailed ? " · 未连接" : "")
     }
 
     private var sendButton: some View {

@@ -10,18 +10,43 @@ final class ChatController {
 
     /// 正在进行的回复；key 是对话 id，切走再回来仍能看到进度
     private(set) var replies: [UUID: String] = [:]
-    /// 当前使用的 AI，记住上次的选择
-    var engine: AgentEngine {
-        didSet { UserDefaults.standard.set(engine.rawValue, forKey: Self.engineKey) }
-    }
-    /// 上一次回复失败时为 false，输入框旁显示「未连接」
-    private(set) var isConnected = true
+    /// 这台 Mac 上找到的接入方式；nil 表示还没检测完
+    private(set) var connections: [AgentConnection]?
+    /// 用户选过的接入方式；没选过就用第一个
+    private(set) var selectedID: String?
+    /// 最近一次发消息失败的接入方式，输入框旁显示「未连接」
+    private(set) var failedIDs: Set<String> = []
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
-    private static let engineKey = "agentEngine"
+    @ObservationIgnored private var detection: Task<[AgentConnection], Never>?
+    private static let connectionKey = "agentConnection"
 
-    private init() {
-        engine = UserDefaults.standard.string(forKey: Self.engineKey).flatMap(AgentEngine.init) ?? .codex
+    private init() { selectedID = UserDefaults.standard.string(forKey: Self.connectionKey) }
+
+    /// 当前要用的接入方式。选过的那条消失时返回 nil，不自动换：
+    /// 换一条就是把聊天内容发给另一家服务、花另一个账号的钱，要用户自己点
+    var connection: AgentConnection? {
+        guard let selectedID else { return connections?.first }
+        return connections?.first { $0.id == selectedID }
+    }
+
+    func select(_ connection: AgentConnection) {
+        selectedID = connection.id
+        failedIDs.remove(connection.id)
+        UserDefaults.standard.set(connection.id, forKey: Self.connectionKey)
+    }
+
+    /// 检测本机 AI；同时多处调用只跑一次。refresh 用于用户刚改完配置或重新登录
+    @discardableResult
+    func detect(refresh: Bool = false) async -> [AgentConnection] {
+        if let detection { return await detection.value }
+        if let connections, !refresh { return connections }
+        let task = Task.detached { AgentDetector.detect() }
+        detection = task
+        let result = await task.value
+        connections = result
+        detection = nil
+        return result
     }
 
     func isReplying(_ conversation: Conversation) -> Bool { replies[conversation.id] != nil }
@@ -44,39 +69,43 @@ final class ChatController {
         guard let conversation = message.conversation, !isReplying(conversation) else { return }
         conversation.messages.removeAll { $0.id == message.id }
         context.delete(message)
-        reply(in: conversation, context: context)
+        // 用户多半是修好了配置才来重试，重新读一遍
+        reply(in: conversation, context: context, refresh: true)
     }
 
     /// 跑一轮：抓链接 → 问 AI → 改看板 → 落库
-    private func reply(in conversation: Conversation, context: ModelContext) {
+    private func reply(in conversation: Conversation, context: ModelContext, refresh: Bool = false) {
         let id = conversation.id
         guard replies[id] == nil, let question = conversation.sortedMessages.last, question.isUser else { return }
-        let engine = engine
         replies[id] = ""
         tasks[id] = Task {
+            var used: AgentConnection?
             defer {
                 replies[id] = nil
                 tasks[id] = nil
                 try? context.save()
             }
             do {
+                let found = await detect(refresh: refresh)
+                guard let connection else { throw found.isEmpty ? AgentError.notFound : AgentError.connectionLost }
+                used = connection
                 let pages = await JobPageFetcher.pages(in: question.text)
                 let ledger = JobLedger(context: context)
                 let jobs = ledger.jobs()
                 let prompt = AgentProtocol.prompt(messages: conversation.sortedMessages, jobs: jobs, pages: pages)
-                let raw = try await AgentRunner.run(engine, prompt: prompt) { soFar in
+                let raw = try await AgentRunner.run(connection, prompt: prompt) { soFar in
                     let visible = AgentProtocol.visibleText(soFar)
                     // 用 if 而不是直接赋值：结束后迟到的回调不能把状态写回来
                     Task { @MainActor in if self.replies[id] != nil { self.replies[id] = visible } }
                 }
-                isConnected = true
+                failedIDs.remove(connection.id)
                 finish(AgentProtocol.parse(raw), jobs: jobs, question: question, conversation: conversation, ledger: ledger)
             } catch {
                 if Task.isCancelled {
                     let partial = replies[id] ?? ""
                     append(ChatMessage(isUser: false, text: partial.isEmpty ? "已停止回复。" : partial), to: conversation, context: context)
                 } else {
-                    isConnected = false
+                    if let used { failedIDs.insert(used.id) }
                     let message = ChatMessage(isUser: false, text: "", errorText: error.localizedDescription)
                     append(message, to: conversation, context: context)
                 }

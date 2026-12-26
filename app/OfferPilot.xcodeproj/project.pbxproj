@@ -34,8 +34,11 @@
 		C40DE64421C84371D54D1700 /* SubtitleControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0855FA3192088296ACA84F /* SubtitleControlView.swift */; };
 		CA01F0BA536077C800FC2EEE /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAEA1352EA9457CC248827B7 /* Composer.swift */; };
 		D8E4A9E6CCCFF6EF28469A4D /* JobApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4A7CCF6EAC5C679EA04D6C /* JobApplication.swift */; };
+		D9CABA3ADA362CE2D114DD85 /* AgentConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A1AB2848F6643F96A28198 /* AgentConnection.swift */; };
+		E659E3AD4813B5BDD3686F2E /* TOMLReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F825088DC92A1522D50A7A0 /* TOMLReader.swift */; };
 		E81A1C90FB7215DA2631A934 /* LiveSubtitleSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD77853FD891AB0FA8B32FE9 /* LiveSubtitleSession.swift */; };
 		EBD830E1812133A8435894B9 /* DeepgramRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C817B605E3E4BAF8299CC13B /* DeepgramRecognizer.swift */; };
+		EC1EB8459604CF69EFF1AFAE /* ShellEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936E5C8D0C58907FCA0D4F53 /* ShellEnvironment.swift */; };
 		F58EE9AAFDCA2521342FE1BE /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06DBEE14C3E7014BEFF5B2D6 /* ChatModels.swift */; };
 		FE450BD2772B9250D842AB8A /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8381E600D276F58A29ABCED2 /* SpeechRecognizer.swift */; };
 /* End PBXBuildFile section */
@@ -54,12 +57,15 @@
 		5E0855FA3192088296ACA84F /* SubtitleControlView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleControlView.swift; sourceTree = "<group>"; };
 		600B15552AA25751DF9818EB /* SystemAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioRecorder.swift; sourceTree = "<group>"; };
 		6EFB1E09CA88379F5C3594F1 /* JobPageFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobPageFetcher.swift; sourceTree = "<group>"; };
+		6F825088DC92A1522D50A7A0 /* TOMLReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TOMLReader.swift; sourceTree = "<group>"; };
 		71AEA315DA23714C2A0ABCF3 /* OfferPilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OfferPilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7237F9C60D68291678D6D7DF /* AgentProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProtocol.swift; sourceTree = "<group>"; };
 		7E813B499FE27373CA87EBC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		8381E600D276F58A29ABCED2 /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
+		936E5C8D0C58907FCA0D4F53 /* ShellEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellEnvironment.swift; sourceTree = "<group>"; };
 		94792CCDEA4D255B0CD16401 /* Chrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chrome.swift; sourceTree = "<group>"; };
 		958BE7D45D9DCD8BC1E0D9D3 /* GlobalHotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKey.swift; sourceTree = "<group>"; };
+		95A1AB2848F6643F96A28198 /* AgentConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConnection.swift; sourceTree = "<group>"; };
 		9A84968D127107110AC48F06 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		A777A9CA62BDEB8741081EA2 /* MicRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicRecorder.swift; sourceTree = "<group>"; };
 		AC095EE562BFC600AC61260B /* JobLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobLedger.swift; sourceTree = "<group>"; };
@@ -197,9 +203,12 @@
 		B5036B75C385D930B76403C4 /* Agent */ = {
 			isa = PBXGroup;
 			children = (
+				95A1AB2848F6643F96A28198 /* AgentConnection.swift */,
 				33FC57CA10903EAEC972630A /* AgentEngine.swift */,
 				7237F9C60D68291678D6D7DF /* AgentProtocol.swift */,
 				6EFB1E09CA88379F5C3594F1 /* JobPageFetcher.swift */,
+				936E5C8D0C58907FCA0D4F53 /* ShellEnvironment.swift */,
+				6F825088DC92A1522D50A7A0 /* TOMLReader.swift */,
 			);
 			path = Agent;
 			sourceTree = "<group>";
@@ -282,6 +291,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D9CABA3ADA362CE2D114DD85 /* AgentConnection.swift in Sources */,
 				33ACAD07B5DE5A64A1CAA1D8 /* AgentEngine.swift in Sources */,
 				60E535D76F5EA149FED5C255 /* AgentProtocol.swift in Sources */,
 				3E3D8491CB97EE64661D8BD7 /* AppleSpeechRecognizer.swift in Sources */,
@@ -307,10 +317,12 @@
 				4D12585D84AA06289A241D84 /* OfferPilotApp.swift in Sources */,
 				A597D542F58267CDA4294FDD /* RootView.swift in Sources */,
 				740D174B7D0564A1F91A342B /* SettingsView.swift in Sources */,
+				EC1EB8459604CF69EFF1AFAE /* ShellEnvironment.swift in Sources */,
 				FE450BD2772B9250D842AB8A /* SpeechRecognizer.swift in Sources */,
 				C40DE64421C84371D54D1700 /* SubtitleControlView.swift in Sources */,
 				A715F7279571644EDD072BD2 /* SubtitlePanel.swift in Sources */,
 				7C20EAB2D35C1A8852B53566 /* SystemAudioRecorder.swift in Sources */,
+				E659E3AD4813B5BDD3686F2E /* TOMLReader.swift in Sources */,
 				5317BC56D60B83EF5B72C1A3 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -1,85 +1,18 @@
 import Foundation
 
-/// 本机 AI 命令行；复用用户已经登录好的账号，App 不碰任何凭证
-enum AgentEngine: String, CaseIterable, Identifiable {
-    case codex, claude
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .codex: return "Codex"
-        case .claude: return "Claude Code"
-        }
-    }
-
-    /// 启动参数。两家都关掉工具、不读用户自己的配置、不留会话记录：
-    /// 这里只需要它读文字、写文字，不能让聊天内容或网页触发本机操作
-    fileprivate var arguments: [String] {
-        switch self {
-        case .codex:
-            let disabled = [
-                "shell_tool", "unified_exec", "apps", "plugins", "multi_agent", "image_generation", "browser_use", "computer_use",
-            ]
-            return ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
-                    "-s", "read-only", "--web-search", "disabled", "--effort", "low", "-c", "approval_policy=\"never\""]
-                + disabled.flatMap { ["--disable", $0] } + ["-"]
-        case .claude:
-            return ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", "",
-                    "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-                    "--system-prompt", AgentProtocol.instructions]
-        }
-    }
-
-    /// 从标准输入送进去的内容；Codex 没有单独的系统提示词参数，拼在最前面
-    fileprivate func input(_ prompt: String) -> String {
-        self == .codex ? AgentProtocol.instructions + "\n\n" + prompt : prompt
-    }
-}
-
 enum AgentError: LocalizedError {
-    case notInstalled(AgentEngine)
+    case notFound
+    case connectionLost
     case failed(String)
 
     var errorDescription: String? {
         switch self {
-        case .notInstalled: return "没有找到 Codex 或 Claude Code，请先安装并登录其中一个。"
+        case .notFound:
+            return "没有找到可用的 Codex 或 Claude Code。请先安装其中一个，在终端里登录或配好中转，再点重试。"
+        case .connectionLost:
+            return "之前选的 AI 现在找不到了。请在输入框左下角重新选一个。"
         case .failed(let message): return message
         }
-    }
-}
-
-/// 找到命令行程序。从访达启动的 App 拿不到终端里的 PATH，所以先查常见安装位置，再问登录 shell
-enum AgentLocator {
-    static func find(_ engine: AgentEngine) -> URL? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        var folders = ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.claude/local",
-                       "\(home)/.volta/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]
-        // nvm 每个 node 版本一个目录，新版本优先
-        let nvm = "\(home)/.nvm/versions/node"
-        let versions = (try? FileManager.default.contentsOfDirectory(atPath: nvm)) ?? []
-        folders += versions.sorted { $0.compare($1, options: .numeric) == .orderedDescending }.map { "\(nvm)/\($0)/bin" }
-        for folder in folders {
-            let path = "\(folder)/\(engine.rawValue)"
-            if FileManager.default.isExecutableFile(atPath: path) { return URL(fileURLWithPath: path) }
-        }
-        return askShell(engine)
-    }
-
-    /// 用登录 shell 查路径；最多等 5 秒，避免用户的 shell 配置卡住 App
-    private static func askShell(_ engine: AgentEngine) -> URL? {
-        let process = Process()
-        let output = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lic", "whence -p \(engine.rawValue)"]
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { if process.isRunning { process.terminate() } }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        let path = String(decoding: data, as: UTF8.self).split(separator: "\n").last.map(String.init)?.trimmed ?? ""
-        return path.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: path) ? URL(fileURLWithPath: path) : nil
     }
 }
 
@@ -89,17 +22,22 @@ enum AgentRunner {
     private static let timeout: TimeInterval = 240
 
     /// 返回完整原文（含操作块）；取消任务会结束子进程
-    static func run(_ engine: AgentEngine, prompt: String, onText: @escaping @Sendable (String) -> Void) async throws -> String {
-        // 找程序可能要问 shell，放到后台做
-        guard let executable = await Task.detached(operation: { AgentLocator.find(engine) }).value else {
-            throw AgentError.notInstalled(engine)
+    static func run(_ connection: AgentConnection, prompt: String, onText: @escaping @Sendable (String) -> Void) async throws -> String {
+        let engine = connection.engine
+        var arguments = connection.arguments
+        var settingsFile: URL?
+        defer { settingsFile.map { try? FileManager.default.removeItem(at: $0) } }
+        if !connection.settings.isEmpty {
+            let file = try writeSettings(connection.settings)
+            settingsFile = file
+            arguments += ["--settings", file.path]
         }
         try Task.checkCancellation()
 
         let process = Process()
-        process.executableURL = executable
-        process.arguments = engine.arguments
-        process.environment = environment(for: executable)
+        process.executableURL = URL(fileURLWithPath: connection.executable)
+        process.arguments = arguments
+        process.environment = connection.environment
         process.currentDirectoryURL = try workingDirectory()
         let input = Pipe(), output = Pipe(), errors = Pipe()
         process.standardInput = input
@@ -117,7 +55,8 @@ enum AgentRunner {
             defer { timer.cancel() }
 
             // 三个管道要同时读写，否则内容一多就会互相堵死
-            let data = Data(engine.input(prompt).utf8)
+            // Codex 没有单独的系统提示词参数，拼在最前面
+            let data = Data((engine == .codex ? AgentProtocol.instructions + "\n\n" + prompt : prompt).utf8)
             DispatchQueue.global().async {
                 try? input.fileHandleForWriting.write(contentsOf: data)
                 try? input.fileHandleForWriting.close()
@@ -135,14 +74,14 @@ enum AgentRunner {
         }
     }
 
-    /// 干净的环境变量：不把 App 启动环境里的密钥、代理会话等带进去；PATH 带上程序所在目录（npm 装的要在那里找 node）
-    private static func environment(for executable: URL) -> [String: String] {
-        let current = ProcessInfo.processInfo.environment
-        var result = ["PATH": "\(executable.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
-        for key in ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"] {
-            result[key] = current[key]
+    /// 设置里可能有取密钥的命令，写进仅本人可读的临时文件，用完即删
+    private static func writeSettings(_ settings: [String: Any]) throws -> URL {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("offerpilot-\(UUID().uuidString).json")
+        let data = try JSONSerialization.data(withJSONObject: settings)
+        guard FileManager.default.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+            throw AgentError.failed("临时文件写入失败，请检查磁盘空间。")
         }
-        return result
+        return file
     }
 
     /// 在一个空目录里运行，免得读到别的项目说明
@@ -225,6 +164,29 @@ final class AgentOutputParser {
         if lock.withLock({ timedOut }) { throw AgentError.failed("\(engine.title) 太久没有回复。") }
         if completed, exitCode == 0, !text.isEmpty { return text }
         let detail = failure ?? stderr.split(separator: "\n").last.map(String.init) ?? "退出码 \(exitCode)"
-        throw AgentError.failed("\(engine.title)：\(detail.prefix(300))")
+        throw AgentError.failed(Self.explain(detail, engine: engine))
+    }
+
+    /// 常见原因翻成用户能照着做的话，原文附在后面方便排查
+    static func explain(_ detail: String, engine: AgentEngine) -> String {
+        let text = detail.lowercased()
+        func has(_ words: String...) -> Bool { words.contains(where: text.contains) }
+        let hint: String
+        if has("on hold", "account_on_hold", "suspended", "disabled") {
+            hint = "\(engine.title) 登录的账号被停用了。"
+        } else if has("not logged in", "/login", "401", "unauthorized", "invalid api key", "authentication", "expired") {
+            hint = "\(engine.title) 的登录或密钥失效了，请在终端里重新登录或更新密钥。"
+        } else if has("missing environment variable") {
+            hint = "\(engine.title) 的配置里引用了一个没有设置的环境变量。"
+        } else if has("429", "rate limit", "usage limit", "quota", "credit balance", "insufficient") {
+            hint = "\(engine.title) 的额度用完了或请求太频繁。"
+        } else if has("econnrefused", "enotfound", "etimedout", "connection", "network", "timed out", "stream disconnected") {
+            hint = "\(engine.title) 连不上服务，请检查网络和代理软件是否开着。"
+        } else if has("model") {
+            hint = "\(engine.title) 当前配置的模型用不了。"
+        } else {
+            hint = "\(engine.title) 没有正常回复。"
+        }
+        return "\(hint)（\(detail.prefix(240))）"
     }
 }
