@@ -61,6 +61,9 @@ private struct Sidebar: View {
     @Binding var selection: AppSection
     let conversations: [Conversation]
     @Query private var jobs: [JobApplication]
+    @Environment(\.modelContext) private var context
+    /// 等用户确认要删的对话；只留编号和标题，删完后弹窗收起时不会再去读已删的数据
+    @State private var deleting: (id: UUID, title: String)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -106,7 +109,10 @@ private struct Sidebar: View {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 4) {
                         ForEach(conversations) { conversation in
-                            NavRow(title: conversation.title, isSelected: selection == .chat(conversation.id)) {
+                            NavRow(
+                                title: conversation.title, isSelected: selection == .chat(conversation.id),
+                                onDelete: { deleting = (conversation.id, conversation.title) }
+                            ) {
                                 selection = .chat(conversation.id)
                             }
                         }
@@ -126,6 +132,23 @@ private struct Sidebar: View {
         .frame(width: Self.width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.side)
+        .confirmationDialog(
+            "删除「\(deleting?.title ?? "")」？",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            presenting: deleting
+        ) { target in
+            Button("删除", role: .destructive) { delete(target.id) }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("聊天内容删除后无法恢复，看板上的岗位会保留。")
+        }
+    }
+
+    /// 删除一个对话；正停在它上面时先回到新对话，免得页面还在显示已删的内容
+    private func delete(_ id: UUID) {
+        guard let conversation = conversations.first(where: { $0.id == id }) else { return }
+        if selection == .chat(id) { selection = .chat(nil) }
+        ChatController.shared.delete(conversation, context: context)
     }
 }
 
@@ -153,11 +176,13 @@ private struct SidebarToggleButton: View {
 }
 
 /// 侧栏的一行：导航项带图标，历史对话只有标题；选中是带浅阴影的白底
+/// 传了 onDelete 的行，鼠标移上去右侧出现 ×，右键菜单里也能删
 private struct NavRow: View {
     var icon: String?
     let title: String
     var count: Int?
     let isSelected: Bool
+    var onDelete: (() -> Void)?
     let action: () -> Void
     @State private var hovering = false
 
@@ -173,7 +198,9 @@ private struct NavRow: View {
             }
             .font(.system(size: icon == nil ? 13 : 14, weight: isSelected ? .medium : .regular))
             .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
-            .padding(.horizontal, 12)
+            .padding(.leading, 12)
+            // 露出 × 时标题提前截断，不和它重叠
+            .padding(.trailing, hovering && onDelete != nil ? 34 : 12)
             .frame(height: icon == nil ? 36 : 38)
             .background {
                 if isSelected {
@@ -188,6 +215,33 @@ private struct NavRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if hovering, let onDelete { DeleteButton(action: onDelete).padding(.trailing, 7) }
+        }
         .onHover { hovering = $0 }
+        .contextMenu {
+            if let onDelete { Button("删除对话", role: .destructive, action: onDelete) }
+        }
+    }
+}
+
+/// 历史对话行尾的 ×
+private struct DeleteButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(hovering ? Theme.text : Theme.muted)
+                .frame(width: 22, height: 22)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? Theme.track : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("删除对话")
+        .accessibilityLabel("删除对话")
     }
 }

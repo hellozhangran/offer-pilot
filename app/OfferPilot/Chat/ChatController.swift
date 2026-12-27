@@ -30,6 +30,8 @@ final class ChatController {
     private(set) var failedChoices: [UUID: String] = [:]
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
+    /// 回复途中被删掉的对话
+    @ObservationIgnored private var deletedIDs: Set<UUID> = []
     @ObservationIgnored private var detection: Task<[AgentConnection], Never>?
     private static let engineKey = "agentEngine", modelsKey = "agentModels"
 
@@ -90,6 +92,19 @@ final class ChatController {
     /// 停止回复；已经出来的文字保留，但不改看板
     func stop(_ conversation: Conversation) { tasks[conversation.id]?.cancel() }
 
+    /// 删除对话和里面的消息；看板是所有对话共用的，不跟着删
+    func delete(_ conversation: Conversation, context: ModelContext) {
+        // 还在回复就先停掉，并记下来，免得它收尾时又往已删的对话里写
+        if let task = tasks[conversation.id] {
+            deletedIDs.insert(conversation.id)
+            task.cancel()
+        }
+        // 实测只删对话时，消息仍会留在数据库里（级联没生效），所以逐条删
+        conversation.messages.forEach(context.delete)
+        context.delete(conversation)
+        try? context.save()
+    }
+
     /// 失败后重试：去掉失败提示，用原来的话再问一次
     func retry(_ message: ChatMessage, context: ModelContext) {
         guard let conversation = message.conversation, !isReplying(conversation) else { return }
@@ -109,13 +124,17 @@ final class ChatController {
             defer {
                 replies[id] = nil
                 tasks[id] = nil
+                deletedIDs.remove(id)
                 try? context.save()
             }
             do {
                 let found = await detect(refresh: refresh)
+                // 每次等待回来都先看有没有被取消：对话可能已经删了，再读它的内容会崩
+                try Task.checkCancellation()
                 guard let choice else { throw found.isEmpty ? AgentError.notFound : AgentError.connectionLost }
                 used = choice
                 let pages = await JobPageFetcher.pages(in: question.text)
+                try Task.checkCancellation()
                 let ledger = JobLedger(context: context)
                 let jobs = ledger.jobs()
                 let prompt = AgentProtocol.prompt(messages: conversation.sortedMessages, jobs: jobs, pages: pages)
@@ -124,9 +143,11 @@ final class ChatController {
                     // 用 if 而不是直接赋值：结束后迟到的回调不能把状态写回来
                     Task { @MainActor in if self.replies[id] != nil { self.replies[id] = visible } }
                 }
+                try Task.checkCancellation()
                 failedIDs.remove(choice.id)
                 finish(AgentProtocol.parse(raw), jobs: jobs, question: question, conversation: conversation, ledger: ledger)
             } catch {
+                if deletedIDs.contains(id) { return }
                 if Task.isCancelled {
                     let partial = replies[id] ?? ""
                     append(ChatMessage(isUser: false, text: partial.isEmpty ? "已停止回复。" : partial), to: conversation, context: context)
