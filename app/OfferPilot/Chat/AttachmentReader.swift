@@ -23,8 +23,8 @@ enum AttachmentError: LocalizedError {
 /// 从简历等文件里提取文字
 enum AttachmentReader {
     static let types: [UTType] = [.pdf, .plainText, .rtf] + ["docx", "doc", "md"].compactMap { UTType(filenameExtension: $0) }
-    /// 够放下多页简历，又不至于把对话撑爆
-    private static let maxLength = 30_000
+    /// 只防止超大的文件把一轮对话撑爆
+    private static let maxLength = 200_000
 
     static func read(_ url: URL) throws -> Attachment {
         let name = url.lastPathComponent

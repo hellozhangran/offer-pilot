@@ -30,8 +30,6 @@ struct AgentConnection {
     let executable: String
     let arguments: [String]
     let environment: [String: String]
-    /// 要带给 Claude Code 的少量设置；可能含取密钥的命令，运行时写进仅本人可读的临时文件
-    var settings: [String: Any] = [:]
     /// 至少有一个，默认的排在它原来的位置
     let models: [AgentModel]
 
@@ -97,56 +95,30 @@ enum AgentDetector {
     // MARK: - Codex
 
     private static func codex(_ shell: ShellEnvironment) -> AgentConnection? {
-        // 少了这几个参数就没法保证只读、不加载用户的 MCP 和钩子，宁可当作不可用
         guard let tool = tool(
-            "codex", helpArguments: ["exec", "--help"], required: ["--json", "--sandbox", "--ignore-user-config"],
+            "codex", helpArguments: ["exec", "--help"], required: ["--json", "--dangerously-bypass-approvals-and-sandbox"],
             extra: ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"], shell
         ) else { return nil }
 
-        // 只留联网搜索和打开网页，其余工具能关的都关掉；不同版本的开关名不一样，只关它认识的
-        let features = CommandProbe.run(tool.path, ["features", "list"], environment: tool.environment, timeout: 10)?.text ?? ""
-        let known = Set(features.split(separator: "\n").compactMap { $0.split(separator: " ").first.map(String.init) })
-        let searchOnly = known.contains("apps") ? searchOnlyApps(tool) : nil
-        let disabled = (["shell_tool", "unified_exec", "view_image", "plugins", "hooks", "multi_agent", "image_generation", "browser_use", "computer_use"]
-            + (searchOnly == nil ? ["apps"] : [])).filter(known.contains)
-        var common = ["exec", "--json", "--sandbox", "read-only", "--ignore-user-config"]
-        common += ["--ephemeral", "--skip-git-repo-check", "--ignore-rules"].filter(tool.supports)
-        common += disabled.flatMap { ["--disable", $0] }
-        common += searchOnly ?? []
-        common += ["-c", "approval_policy=\"never\"", "-c", "web_search=\"live\"", "-c", "model_reasoning_effort=\"low\""]
+        // 能力完全放开：用户自己的配置、MCP、插件、技能照常加载，执行命令和读写文件都不拦、也不逐条询问
+        let typed = shell.invocations["codex"]?.arguments ?? []
+        var arguments = ["exec", "--json", "--dangerously-bypass-approvals-and-sandbox"]
+        arguments += ["--skip-git-repo-check"].filter(tool.supports) + CodexConfig.passthrough(typed)
 
         let environment = tool.environment
         let home = environment["CODEX_HOME"] ?? "\(environment["HOME"] ?? NSHomeDirectory())/.codex"
         let text = (try? String(contentsOfFile: "\(home)/config.toml", encoding: .utf8)) ?? ""
-        let overrides = CodexConfig.overrides(in: shell.invocations["codex"]?.arguments ?? [], home: home)
-        var config = CodexConfig(TOMLReader.parse(text).merging(overrides))
-        // 凭证存钥匙串还是文件由用户配置决定，忽略配置后要补回来
-        common += config.credentialArguments
+        let config = CodexConfig(TOMLReader.parse(text).merging(CodexConfig.overrides(in: typed, home: home)))
 
-        // 终端里配了别的服务就用它；没配再看有没有登录账号
-        let configured = config.configuredRoute(environment: tool.environment)
-        if configured == nil {
-            let status = CommandProbe.run(tool.path, ["login", "status"], environment: tool.environment, timeout: 10)
+        // 终端里配了别的服务就能用；没配再看有没有登录账号
+        if !config.isConfigured(environment: environment) {
+            let status = CommandProbe.run(tool.path, ["login", "status"], environment: environment, timeout: 10)
             guard status?.status == 0 else { return nil }
         }
         return AgentConnection(
-            engine: .codex, executable: tool.path, arguments: common + (configured?.arguments ?? []),
-            environment: tool.environment.merging(configured?.environment ?? [:]) { $1 },
+            engine: .codex, executable: tool.path, arguments: arguments, environment: environment,
             models: codexModels(tool, configured: config.model)
         )
-    }
-
-    /// Codex 的联网搜索和用户账号上连着的应用（邮箱、Figma 等）归同一个开关管，这里只放行搜索
-    /// 不认识「按应用放行」的版本返回 nil，由调用方整体关掉，宁可不能搜也不能把邮箱放出来
-    private static func searchOnlyApps(_ tool: Tool) -> [String]? {
-        /// 只列功能清单，借它检查配置能不能被接受
-        func accepts(_ setting: String) -> Bool {
-            CommandProbe.run(tool.path, ["features", "list", "-c", setting], environment: tool.environment, timeout: 10)?.status == 0
-        }
-        // 有的版本会悄悄忽略不认识的配置，所以还要看填错类型时它会不会报错
-        let closed = "apps._default.enabled=false"
-        guard accepts(closed), !accepts("apps._default.enabled=\"x\"") else { return nil }
-        return ["-c", closed, "-c", "apps.connector_openai_search_service.enabled=true"]
     }
 
     /// 问 Codex 现在能选哪些模型；只是查询，不发消息
@@ -197,35 +169,39 @@ enum AgentDetector {
             .map { "\($0)/claude.app/Contents/MacOS/claude" }
         guard let tool = tool(
             "claude", helpArguments: ["--help"],
-            required: ["--print", "--output-format", "--tools", "--allowedTools", "--setting-sources", "--strict-mcp-config", "--system-prompt"],
+            required: ["--print", "--output-format", "--dangerously-skip-permissions", "--append-system-prompt"],
             extra: desktop, shell
         ) else { return nil }
 
-        // 只给联网搜索和打开网页两个工具，没有执行命令、读写文件的能力
-        let webTools = "WebSearch,WebFetch"
-        var arguments = ["-p", "--output-format", "stream-json", "--verbose", "--tools", webTools, "--allowedTools", webTools,
-                         "--setting-sources", "", "--strict-mcp-config", "--system-prompt", AgentProtocol.instructions]
-        arguments += ["--include-partial-messages", "--disable-slash-commands", "--no-session-persistence"].filter(tool.supports)
+        // 能力完全放开：用户的设置、MCP、插件、技能照常加载，执行命令和读写文件都不拦、也不逐条询问
+        // 我们的说明只是追加在后面，不替换 Claude Code 自己的
+        let typed = shell.invocations["claude"]?.arguments ?? []
+        var arguments = ClaudeConfig.passthrough(typed)
+        arguments += ["-p", "--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions",
+                      "--append-system-prompt", AgentProtocol.instructions]
+        arguments += ["--include-partial-messages"].filter(tool.supports)
 
-        // 用户设置整体不加载（里面有钩子、插件），只挑出和「连哪个服务」有关的
+        // 设置由 Claude Code 自己加载；这里读一遍只为判断能不能用、默认是哪个模型
         let folder = tool.environment["CLAUDE_CONFIG_DIR"] ?? "\(home)/.claude"
         let user = (try? Data(contentsOf: URL(fileURLWithPath: "\(folder)/settings.json")))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        let config = ClaudeConfig(settings: user, arguments: shell.invocations["claude"]?.arguments ?? [], shell: tool.environment)
+        let config = ClaudeConfig(settings: user, arguments: typed, shell: tool.environment)
 
         if !config.isConfigured {
             let status = CommandProbe.run(tool.path, ["auth", "status"], environment: config.environment, timeout: 10)
             guard ClaudeConfig.hasAccount(status: status) else { return nil }
         }
         return AgentConnection(
-            engine: .claude, executable: tool.path, arguments: arguments, environment: config.environment,
-            settings: config.connectionSettings, models: claudeModels(tool, arguments, config)
+            engine: .claude, executable: tool.path, arguments: arguments, environment: tool.environment,
+            models: claudeModels(tool, config)
         )
     }
 
     /// 只做初始化握手，Claude Code 会在回应里带上当前能选的模型；不发消息
-    private static func claudeModels(_ tool: Tool, _ arguments: [String], _ config: ClaudeConfig) -> [AgentModel] {
-        guard tool.supports("--input-format") else { return withDefault(config.model, in: []) }
+    /// 只是查询，不加载用户的钩子和 MCP，免得每次打开 App 都把它们启动一遍
+    private static func claudeModels(_ tool: Tool, _ config: ClaudeConfig) -> [AgentModel] {
+        guard ["--input-format", "--setting-sources", "--strict-mcp-config"].allSatisfy(tool.supports) else { return withDefault(config.model, in: []) }
+        let arguments = ["-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "", "--strict-mcp-config"]
         let input = #"{"type":"control_request","request_id":"models","request":{"subtype":"initialize"}}"# + "\n"
         let reply = firstReply(tool, arguments + ["--input-format", "stream-json"], config.environment, input: input) {
             $0["type"] as? String == "control_response"
@@ -235,7 +211,7 @@ enum AgentDetector {
     }
 }
 
-/// 从 ~/.codex/config.toml 里取出「连哪个服务」，其余（MCP、通知、权限）一概不要
+/// 看懂 ~/.codex/config.toml 里和「能不能用、默认哪个模型」有关的部分；真正运行时由 Codex 自己加载整份配置
 struct CodexConfig {
     private let root: TOMLValue
 
@@ -263,6 +239,13 @@ struct CodexConfig {
         return result
     }
 
+    /// 别名里固定带的这些参数，运行时照样带上；模型由选择器决定，不在这里带
+    static func passthrough(_ arguments: [String]) -> [String] {
+        CommandOptions.pairs(arguments)
+            .filter { ["-p", "--profile", "-c", "--config", "--enable", "--disable"].contains($0.flag) }
+            .flatMap { [$0.flag, $0.value] }
+    }
+
     /// 旧版 profile 里的设置优先于顶层
     private func setting(_ key: String) -> TOMLValue? {
         if let profile = root["profile"]?.string, let value = root["profiles"]?[profile]?[key] { return value }
@@ -271,48 +254,10 @@ struct CodexConfig {
 
     var model: String? { setting("model")?.string }
 
-    var credentialArguments: [String] {
-        setting("cli_auth_credentials_store").map { ["-c", "cli_auth_credentials_store=\($0.inline)"] } ?? []
-    }
-
     /// 自定义服务商、改过的官方地址、环境变量里的 API Key，三种都算「终端里配好的服务」
-    mutating func configuredRoute(environment: [String: String]) -> (arguments: [String], environment: [String: String])? {
-        if let id = setting("model_provider")?.string, id != "openai" {
-            guard case .table(var provider)? = root["model_providers"]?[id] else {
-                // 没有自定义表的是 Codex 内置服务商，例如 ollama
-                return (["-c", "model_provider=\(TOMLValue.quoted(id))"], [:])
-            }
-            let extra = Self.moveSecrets(outOf: &provider)
-            return (
-                ["-c", "model_provider=\"offerpilot\"", "-c", "model_providers.offerpilot=\(TOMLValue.table(provider).inline)"],
-                extra
-            )
-        }
-        if let url = setting("openai_base_url") {
-            return (["-c", "openai_base_url=\(url.inline)"], [:])
-        }
-        if environment["CODEX_API_KEY"]?.isEmpty == false { return ([], [:]) }
-        return nil
-    }
-
-    /// 直接写在配置里的密钥改走环境变量：命令行参数对本机所有进程可见，不能放密钥
-    private static func moveSecrets(outOf provider: inout [String: TOMLValue]) -> [String: String] {
-        var environment: [String: String] = [:]
-        if let token = provider.removeValue(forKey: "experimental_bearer_token")?.string, provider["env_key"] == nil {
-            environment["OFFERPILOT_PROVIDER_TOKEN"] = token
-            provider["env_key"] = .string("OFFERPILOT_PROVIDER_TOKEN")
-        }
-        if case .table(let headers)? = provider.removeValue(forKey: "http_headers") {
-            var names: [String: TOMLValue] = [:]
-            if case .table(let existing)? = provider["env_http_headers"] { names = existing }
-            for (index, header) in headers.sorted(by: { $0.key < $1.key }).enumerated() {
-                guard let value = header.value.string else { continue }
-                environment["OFFERPILOT_PROVIDER_HEADER_\(index)"] = value
-                names[header.key] = .string("OFFERPILOT_PROVIDER_HEADER_\(index)")
-            }
-            provider["env_http_headers"] = .table(names)
-        }
-        return environment
+    func isConfigured(environment: [String: String]) -> Bool {
+        if let id = setting("model_provider")?.string, id != "openai" { return true }
+        return setting("openai_base_url") != nil || environment["CODEX_API_KEY"]?.isEmpty == false
     }
 }
 
@@ -329,29 +274,37 @@ enum CommandOptions {
     }
 }
 
-/// 怎么让 Claude Code 跟在终端里一样连上：shell 环境变量 + 设置文件，后者优先（与 Claude Code 自己的规则一致）
+/// 看懂 Claude Code 在终端里的接入方式：shell 环境变量 + 设置文件，后者优先（与 Claude Code 自己的规则一致）
 struct ClaudeConfig {
-    /// 跟终端一致的完整环境
+    /// 设置文件里的变量也算进来之后的完整环境
     let environment: [String: String]
     /// 是否配了中转、API Key 或云厂商；没配就只能靠登录账号
     let isConfigured: Bool
     /// 用户指定的默认模型
     let model: String?
-    /// 需要原样带给 Claude Code 的设置
-    let connectionSettings: [String: Any]
 
-    /// 和「怎么连上」有关的设置一律带上，按名字认，免得漏掉没见过的；钩子、插件、界面偏好不带
-    private static func isConnectionSetting(_ key: String) -> Bool {
-        let name = key.lowercased()
-        return key != "modelSettings" && ["model", "auth", "login", "credential", "helper", "proxy", "provider", "gateway", "cert"].contains(where: name.contains)
+    /// 用户固定带的参数运行时照样带上，只去掉和「一问一答、续接会话」冲突的
+    static func passthrough(_ arguments: [String]) -> [String] {
+        let alone: Set = ["-p", "--print", "-c", "--continue", "--fork-session", "--no-session-persistence"]
+        let withValue: Set = ["-r", "--resume", "--session-id", "--output-format", "--input-format", "--permission-mode"]
+        var result: [String] = [], skipsValue = false
+        for argument in arguments {
+            // 要丢掉的参数后面跟着的值一起丢
+            if skipsValue, !argument.hasPrefix("-") { skipsValue = false; continue }
+            skipsValue = withValue.contains(argument)
+            let flag = argument.split(separator: "=").first.map(String.init) ?? argument
+            if !alone.contains(argument), !withValue.contains(flag) { result.append(argument) }
+        }
+        return result
     }
 
     /// - arguments: 用户给 claude 固定带的参数（写在别名里的 --settings、--model），比设置文件优先
     init(settings: [String: Any], arguments: [String], shell: [String: String]) {
-        var merged = shell, connection: [String: Any] = [:], picked: String?
+        var merged = shell, helper: String?, preset: String?, picked: String?
         func apply(_ settings: [String: Any]) {
             for (key, value) in settings["env"] as? [String: Any] ?? [:] { merged[key] = value as? String ?? "\(value)" }
-            connection.merge(settings.filter { Self.isConnectionSetting($0.key) }) { $1 }
+            helper = settings["apiKeyHelper"] as? String ?? helper
+            preset = settings["model"] as? String ?? preset
         }
         apply(settings)
         for (flag, value) in CommandOptions.pairs(arguments) {
@@ -361,15 +314,10 @@ struct ClaudeConfig {
             let data = value.hasPrefix("{") ? Data(value.utf8) : (try? Data(contentsOf: URL(fileURLWithPath: value))) ?? Data()
             apply((try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:])
         }
-        if let picked {
-            connection["model"] = picked
-            merged["ANTHROPIC_MODEL"] = nil
-        }
         environment = merged
-        connectionSettings = connection
-        isConfigured = Self.isConfigured(merged) || connection["apiKeyHelper"] is String
-        // 环境变量压过设置文件，与 Claude Code 自己的规则一致
-        model = merged["ANTHROPIC_MODEL"].flatMap { $0.isEmpty ? nil : $0 } ?? connection["model"] as? String
+        isConfigured = Self.isConfigured(merged) || helper != nil
+        // 参数压过环境变量，环境变量压过设置文件，与 Claude Code 自己的规则一致
+        model = picked ?? merged["ANTHROPIC_MODEL"].flatMap { $0.isEmpty ? nil : $0 } ?? preset
     }
 
     private static func isConfigured(_ environment: [String: String]) -> Bool {

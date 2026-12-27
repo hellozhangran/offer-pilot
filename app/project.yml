@@ -20,6 +20,7 @@ targets:
       path: OfferPilot/Info.plist
       properties:
         LSApplicationCategoryType: public.app-category.productivity
+        NSAppleEventsUsageDescription: AI 按你的要求操作其他 App 时需要这个权限。
         NSMicrophoneUsageDescription: OfferPilot 需要麦克风来转写你在面试中的发言。
         NSAudioCaptureUsageDescription: OfferPilot 需要采集会议软件的声音来生成实时字幕。
         NSSpeechRecognitionUsageDescription: OfferPilot 用本机语音识别把面试官的英文转成文字。

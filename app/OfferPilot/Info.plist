@@ -20,6 +20,8 @@
 	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>AI 按你的要求操作其他 App 时需要这个权限。</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>OfferPilot 需要采集会议软件的声音来生成实时字幕。</string>
 	<key>NSMicrophoneUsageDescription</key>

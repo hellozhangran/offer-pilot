@@ -12,6 +12,8 @@ final class Conversation {
     var updatedAt: Date
     @Relationship(deleteRule: .cascade, inverse: \ChatMessage.conversation)
     var messages: [ChatMessage]
+    /// [程序名: AgentSession] 的 JSON
+    var sessionsData: Data?
 
     init() {
         id = UUID()
@@ -21,8 +23,21 @@ final class Conversation {
         messages = []
     }
 
+    /// 每个程序各自的会话，接着它继续，读过的文件、跑过的命令才都还记得
+    var sessions: [String: AgentSession] {
+        get { sessionsData.flatMap { try? JSONDecoder().decode([String: AgentSession].self, from: $0) } ?? [:] }
+        set { sessionsData = try? JSONEncoder().encode(newValue) }
+    }
+
     /// SwiftData 的关系数组不保证顺序，统一按时间排
     var sortedMessages: [ChatMessage] { messages.sorted { $0.createdAt < $1.createdAt } }
+}
+
+/// Codex 或 Claude Code 里对应的那个会话
+struct AgentSession: Codable {
+    let id: String
+    /// 到这个时间为止的消息它都知道；之后的（例如中途换别的程序聊的）下次补给它
+    var syncedAt = Date.distantPast
 }
 
 /// 一条消息；AI 消息可附带对看板的改动、链接预览或岗位选择

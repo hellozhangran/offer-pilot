@@ -30,6 +30,7 @@
 		A6BAF9DEA6815F905A7F3F0A /* AudioCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2703B4E9F906923B5E98BFA /* AudioCaptureService.swift */; };
 		A715F7279571644EDD072BD2 /* SubtitlePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE248126FAE4495FA1577294 /* SubtitlePanel.swift */; };
 		A785B7BC1D48E773F8EC1253 /* ChatCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CB8DEB7488ADF7349A289A6 /* ChatCards.swift */; };
+		A9E5CBC2AF439D4D6002FBD5 /* ProcessTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9439E4C28D5048D52ED447EB /* ProcessTree.swift */; };
 		AFE2E6589B99B4F2DEDBC6D2 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16E3A90B7EDB09C77D9F6C3 /* BoardView.swift */; };
 		C40DE64421C84371D54D1700 /* SubtitleControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0855FA3192088296ACA84F /* SubtitleControlView.swift */; };
 		CA01F0BA536077C800FC2EEE /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAEA1352EA9457CC248827B7 /* Composer.swift */; };
@@ -64,6 +65,7 @@
 		7E813B499FE27373CA87EBC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		8381E600D276F58A29ABCED2 /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
 		936E5C8D0C58907FCA0D4F53 /* ShellEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellEnvironment.swift; sourceTree = "<group>"; };
+		9439E4C28D5048D52ED447EB /* ProcessTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessTree.swift; sourceTree = "<group>"; };
 		94792CCDEA4D255B0CD16401 /* Chrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chrome.swift; sourceTree = "<group>"; };
 		958BE7D45D9DCD8BC1E0D9D3 /* GlobalHotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKey.swift; sourceTree = "<group>"; };
 		95A1AB2848F6643F96A28198 /* AgentConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConnection.swift; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 				33FC57CA10903EAEC972630A /* AgentEngine.swift */,
 				7237F9C60D68291678D6D7DF /* AgentProtocol.swift */,
 				6EFB1E09CA88379F5C3594F1 /* JobPageFetcher.swift */,
+				9439E4C28D5048D52ED447EB /* ProcessTree.swift */,
 				936E5C8D0C58907FCA0D4F53 /* ShellEnvironment.swift */,
 				6F825088DC92A1522D50A7A0 /* TOMLReader.swift */,
 			);
@@ -319,6 +322,7 @@
 				E81A1C90FB7215DA2631A934 /* LiveSubtitleSession.swift in Sources */,
 				73021AD5A2B2949CF37E2278 /* MicRecorder.swift in Sources */,
 				4D12585D84AA06289A241D84 /* OfferPilotApp.swift in Sources */,
+				A9E5CBC2AF439D4D6002FBD5 /* ProcessTree.swift in Sources */,
 				A597D542F58267CDA4294FDD /* RootView.swift in Sources */,
 				740D174B7D0564A1F91A342B /* SettingsView.swift in Sources */,
 				EC1EB8459604CF69EFF1AFAE /* ShellEnvironment.swift in Sources */,

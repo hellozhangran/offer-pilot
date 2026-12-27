@@ -8,14 +8,14 @@ struct JobPage {
 
 /// 抓招聘页面的文字。由 App 先抓好直接给 AI，省得它再去打开一遍
 enum JobPageFetcher {
-    private static let maxLinks = 3
-    private static let maxLength = 8_000
+    /// 只防止个别超大的页面把一轮对话撑爆
+    private static let maxLength = 200_000
 
     /// 找出文字里的网址并同时抓取
     static func pages(in text: String) async -> [JobPage] {
         let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
         let matches = detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
-        let urls = matches.compactMap(\.url).filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }.prefix(maxLinks)
+        let urls = matches.compactMap(\.url).filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
         return await withTaskGroup(of: (Int, JobPage).self) { group in
             for (index, url) in urls.enumerated() {
                 group.addTask { (index, JobPage(url: url.absoluteString, content: await fetch(url))) }

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import SwiftData
 
@@ -38,6 +38,9 @@ final class ChatController {
     private init() {
         selectedEngine = UserDefaults.standard.string(forKey: Self.engineKey).flatMap(AgentEngine.init)
         selectedModels = UserDefaults.standard.dictionary(forKey: Self.modelsKey) as? [String: String] ?? [:]
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            AgentRunner.terminateAll()
+        }
     }
 
     /// 所有能选的「程序 + 模型」
@@ -137,15 +140,19 @@ final class ChatController {
                 try Task.checkCancellation()
                 let ledger = JobLedger(context: context)
                 let jobs = ledger.jobs()
-                let prompt = AgentProtocol.prompt(messages: conversation.sortedMessages, jobs: jobs, pages: pages)
-                let raw = try await AgentRunner.run(choice.connection, model: choice.model.isDefault ? nil : choice.model.id, prompt: prompt) { soFar in
-                    let visible = AgentProtocol.visibleText(soFar)
-                    // 用 if 而不是直接赋值：结束后迟到的回调不能把状态写回来
-                    Task { @MainActor in if self.replies[id] != nil { self.replies[id] = visible } }
+                let raw: String
+                do {
+                    raw = try await ask(choice, in: conversation, jobs: jobs, pages: pages)
+                } catch AgentError.sessionLost {
+                    // 会话记录被清掉了：带上全部聊天内容重新开一个
+                    try Task.checkCancellation()
+                    conversation.sessions[choice.connection.engine.rawValue] = nil
+                    raw = try await ask(choice, in: conversation, jobs: jobs, pages: pages)
                 }
                 try Task.checkCancellation()
                 failedIDs.remove(choice.id)
                 finish(AgentProtocol.parse(raw), jobs: jobs, question: question, conversation: conversation, ledger: ledger)
+                conversation.sessions[choice.connection.engine.rawValue]?.syncedAt = .now
             } catch {
                 if deletedIDs.contains(id) { return }
                 if Task.isCancelled {
@@ -160,6 +167,27 @@ final class ChatController {
                     append(message, to: conversation, context: context)
                 }
             }
+        }
+    }
+
+    /// 问一次 AI：有会话就接着聊，只补它没见过的消息；没有就新开，带上全部聊天内容
+    private func ask(_ choice: AgentChoice, in conversation: Conversation, jobs: [JobApplication], pages: [JobPage]) async throws -> String {
+        let id = conversation.id, engine = choice.connection.engine.rawValue, session = conversation.sessions[engine]
+        let prompt = AgentProtocol.prompt(
+            messages: conversation.sortedMessages, since: session?.syncedAt ?? .distantPast, jobs: jobs, pages: pages
+        )
+        return try await AgentRunner.run(
+            choice.connection, model: choice.model.isDefault ? nil : choice.model.id, session: session?.id, prompt: prompt
+        ) { sessionID in
+            // 马上记下，中途停止后还能接着聊；对话已删或这轮已结束就不再写
+            Task { @MainActor in
+                guard self.replies[id] != nil, !self.deletedIDs.contains(id), conversation.sessions[engine]?.id != sessionID else { return }
+                conversation.sessions[engine] = AgentSession(id: sessionID, syncedAt: session?.syncedAt ?? .distantPast)
+            }
+        } onText: { soFar in
+            let visible = AgentProtocol.visibleText(soFar)
+            // 用 if 而不是直接赋值：结束后迟到的回调不能把状态写回来
+            Task { @MainActor in if self.replies[id] != nil { self.replies[id] = visible } }
         }
     }
 
