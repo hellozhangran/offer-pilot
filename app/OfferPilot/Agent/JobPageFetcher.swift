@@ -6,7 +6,7 @@ struct JobPage {
     let content: String?
 }
 
-/// 抓招聘页面的文字。由 App 自己抓，AI 就不需要任何联网或本机权限
+/// 抓招聘页面的文字。由 App 先抓好直接给 AI，省得它再去打开一遍
 enum JobPageFetcher {
     private static let maxLinks = 3
     private static let maxLength = 8_000

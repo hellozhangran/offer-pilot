@@ -123,6 +123,8 @@ final class AgentOutputParser {
     private let engine: AgentEngine
     private let onText: @Sendable (String) -> Void
     private var text = ""
+    /// 新的一段话开始了，下一个字到来时替换掉上一段
+    private var startsOver = false
     private var failure: String?
     private var completed = false
     private let lock = NSLock()
@@ -165,13 +167,17 @@ final class AgentOutputParser {
     }
 
     /// Claude Code：逐字增量 + 结尾的 result 事件
+    /// 联网时会先说一句「我查一下」，查完再另起一段正式回答；前一句留到正式回答开始时才换掉
     private func consumeClaude(_ type: String, _ event: [String: Any]) {
         switch type {
         case "stream_event":
-            guard let inner = event["event"] as? [String: Any], inner["type"] as? String == "content_block_delta",
+            guard let inner = event["event"] as? [String: Any] else { return }
+            if inner["type"] as? String == "message_start" { startsOver = true }
+            guard inner["type"] as? String == "content_block_delta",
                   let delta = inner["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
                   let piece = delta["text"] as? String else { return }
-            text += piece
+            text = startsOver ? piece : text + piece
+            startsOver = false
             onText(text)
         case "result":
             let result = event["result"] as? String

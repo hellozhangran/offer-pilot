@@ -103,15 +103,17 @@ enum AgentDetector {
             extra: ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"], shell
         ) else { return nil }
 
-        // 只需要读文字、写文字，工具能关的都关掉；不同版本的开关名不一样，只关它认识的
+        // 只留联网搜索和打开网页，其余工具能关的都关掉；不同版本的开关名不一样，只关它认识的
         let features = CommandProbe.run(tool.path, ["features", "list"], environment: tool.environment, timeout: 10)?.text ?? ""
         let known = Set(features.split(separator: "\n").compactMap { $0.split(separator: " ").first.map(String.init) })
-        let disabled = ["shell_tool", "unified_exec", "apps", "plugins", "hooks", "multi_agent", "image_generation", "browser_use", "computer_use"]
-            .filter(known.contains)
+        let searchOnly = known.contains("apps") ? searchOnlyApps(tool) : nil
+        let disabled = (["shell_tool", "unified_exec", "view_image", "plugins", "hooks", "multi_agent", "image_generation", "browser_use", "computer_use"]
+            + (searchOnly == nil ? ["apps"] : [])).filter(known.contains)
         var common = ["exec", "--json", "--sandbox", "read-only", "--ignore-user-config"]
         common += ["--ephemeral", "--skip-git-repo-check", "--ignore-rules"].filter(tool.supports)
         common += disabled.flatMap { ["--disable", $0] }
-        common += ["-c", "approval_policy=\"never\"", "-c", "web_search=\"disabled\"", "-c", "model_reasoning_effort=\"low\""]
+        common += searchOnly ?? []
+        common += ["-c", "approval_policy=\"never\"", "-c", "web_search=\"live\"", "-c", "model_reasoning_effort=\"low\""]
 
         let environment = tool.environment
         let home = environment["CODEX_HOME"] ?? "\(environment["HOME"] ?? NSHomeDirectory())/.codex"
@@ -132,6 +134,19 @@ enum AgentDetector {
             environment: tool.environment.merging(configured?.environment ?? [:]) { $1 },
             models: codexModels(tool, configured: config.model)
         )
+    }
+
+    /// Codex 的联网搜索和用户账号上连着的应用（邮箱、Figma 等）归同一个开关管，这里只放行搜索
+    /// 不认识「按应用放行」的版本返回 nil，由调用方整体关掉，宁可不能搜也不能把邮箱放出来
+    private static func searchOnlyApps(_ tool: Tool) -> [String]? {
+        /// 只列功能清单，借它检查配置能不能被接受
+        func accepts(_ setting: String) -> Bool {
+            CommandProbe.run(tool.path, ["features", "list", "-c", setting], environment: tool.environment, timeout: 10)?.status == 0
+        }
+        // 有的版本会悄悄忽略不认识的配置，所以还要看填错类型时它会不会报错
+        let closed = "apps._default.enabled=false"
+        guard accepts(closed), !accepts("apps._default.enabled=\"x\"") else { return nil }
+        return ["-c", closed, "-c", "apps.connector_openai_search_service.enabled=true"]
     }
 
     /// 问 Codex 现在能选哪些模型；只是查询，不发消息
@@ -182,12 +197,14 @@ enum AgentDetector {
             .map { "\($0)/claude.app/Contents/MacOS/claude" }
         guard let tool = tool(
             "claude", helpArguments: ["--help"],
-            required: ["--print", "--output-format", "--tools", "--setting-sources", "--strict-mcp-config", "--system-prompt"],
+            required: ["--print", "--output-format", "--tools", "--allowedTools", "--setting-sources", "--strict-mcp-config", "--system-prompt"],
             extra: desktop, shell
         ) else { return nil }
 
-        var arguments = ["-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--setting-sources", "",
-                         "--strict-mcp-config", "--system-prompt", AgentProtocol.instructions]
+        // 只给联网搜索和打开网页两个工具，没有执行命令、读写文件的能力
+        let webTools = "WebSearch,WebFetch"
+        var arguments = ["-p", "--output-format", "stream-json", "--verbose", "--tools", webTools, "--allowedTools", webTools,
+                         "--setting-sources", "", "--strict-mcp-config", "--system-prompt", AgentProtocol.instructions]
         arguments += ["--include-partial-messages", "--disable-slash-commands", "--no-session-persistence"].filter(tool.supports)
 
         // 用户设置整体不加载（里面有钩子、插件），只挑出和「连哪个服务」有关的
