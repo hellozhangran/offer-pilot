@@ -107,3 +107,7 @@ cd app && xcodegen generate
 ## Credits
 
 The Codex and Claude Code icons come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). Names and trademarks belong to their respective owners. OfferPilot is not affiliated with them.
+
+## License
+
+[MIT](LICENSE)

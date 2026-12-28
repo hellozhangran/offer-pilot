@@ -105,3 +105,7 @@ cd app && xcodegen generate
 ## 致谢
 
 Codex 和 Claude Code 图标来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)（MIT）。相关名称和商标归各自所有者，本项目与它们没有隶属关系。
+
+## 许可证
+
+[MIT](LICENSE)
