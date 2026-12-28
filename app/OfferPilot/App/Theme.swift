@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// 全局配色：取自设计稿 design/ui/v2/spec.md，自动适配深色模式
+/// 全局配色，自动适配深色模式
 enum Theme {
     // 背景
     static let paper = dynamic(light: 0xFFFFFF, dark: 0x1B1C20)

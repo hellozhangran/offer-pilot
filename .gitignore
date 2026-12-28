@@ -1,6 +1,17 @@
 # 编译产物
 app/build/
+DerivedData/
 # Xcode 本地用户状态
 xcuserdata/
 *.xcuserstate
 .DS_Store
+# 只留在本机的方案、草稿、设计稿和任务记录
+.local/
+# 密钥和本地配置
+.env
+.env.*
+config.json
+*.pem
+*.p8
+*.p12
+*.key

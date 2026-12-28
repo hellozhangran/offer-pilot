@@ -1,0 +1,109 @@
+<div align="center">
+  <img src="app/OfferPilot/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="112" alt="OfferPilot">
+  <h1>OfferPilot</h1>
+  <p>A macOS job-search assistant for Chinese speakers applying overseas: track applications by chatting, and get live Chinese subtitles in interviews.</p>
+  <p><a href="README.md">简体中文</a> · <b>English</b></p>
+</div>
+
+![Chat](docs/images/chat.png)
+
+## What it does
+
+**Track applications by chatting.** Say "I applied to Google yesterday" or "Meta invited me to a first interview" and the AI updates your board. You can undo any change, and it asks when something is unclear.
+
+**See every application on one board.** Cards move from wishlist, applied, and online assessment through interviews to offer or rejection. All chats share the same board, and you can drag cards yourself.
+
+![Board](docs/images/board.png)
+
+**Live interview subtitles.** OfferPilot transcribes the English in your meeting and translates it into Chinese as people speak, in a floating window that stays on top. It works with Zoom, Meet, Teams, and browser meetings, with no virtual audio driver. Each session also saves a recording and a bilingual transcript for review.
+
+<img src="docs/images/subtitles.png" width="680" alt="Live subtitles">
+
+**Uses the AI already on your Mac.** Chats run through your local Codex or Claude Code. The app detects how each one is set up in your terminal, so you don't enter accounts or keys again.
+
+The interface is currently in Chinese only.
+
+<sub>Companies and statuses in the screenshots are sample data.</sub>
+
+## Getting started
+
+You need:
+
+- macOS 14.2 or later
+- Xcode 16 or later (there is no prebuilt download yet, so you build it yourself)
+- Either [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://github.com/anthropics/claude-code), already working in your terminal
+
+Build and open the app:
+
+```bash
+git clone https://github.com/hellozhangran/offer-pilot.git
+cd offer-pilot/app
+xcodebuild -project OfferPilot.xcodeproj -scheme OfferPilot -configuration Release -derivedDataPath build build
+open build/Build/Products/Release/OfferPilot.app
+```
+
+You can also open `app/OfferPilot.xcodeproj` in Xcode and run it from there.
+
+### Set up interview subtitles
+
+Add your keys in the app's settings (设置):
+
+| Service | Used for | Without a key |
+|---|---|---|
+| [DeepSeek](https://platform.deepseek.com) | Translating English into Chinese | Subtitles show English only |
+| [Deepgram](https://console.deepgram.com) | Cloud speech recognition, with better accuracy and sentence breaks | Falls back to Apple's on-device recognition, which is less accurate |
+
+The first time you start subtitles, allow speech recognition, microphone, and system audio recording when prompted. Press `⌃⌥S` at any time to show or hide the subtitle window.
+
+## Before you use it
+
+> [!WARNING]
+> **The AI runs without permission limits and does not ask before each action.** OfferPilot starts Codex and Claude Code with permission prompts skipped. They can read and write your files, run commands, and use any tools you have configured. Use it only on a computer you trust, and don't give it content from sources you don't trust.
+
+- **Recording interviews:** Starting subtitles records the meeting audio and your microphone. Check local law and the company's rules first, and get consent where required.
+- **Screen sharing:** Don't rely on the subtitle window being hidden while you share your screen.
+
+## Where your data goes
+
+OfferPilot has no server of its own.
+
+| Data | Stored on your Mac | Sent to |
+|---|---|---|
+| Chats and board | `~/Library/Application Support/default.store` | Whichever service your Codex or Claude Code connects to |
+| Recordings and transcripts | `~/Library/Application Support/OfferPilot/Recordings/` | Meeting audio goes to Deepgram only if you add a Deepgram key. English text goes to DeepSeek only if you add a DeepSeek key |
+| API keys | `~/Library/Application Support/OfferPilot/config.json`, readable and writable only by you | Only the matching service |
+
+Codex and Claude Code also keep their own session history on your Mac.
+
+## Troubleshooting
+
+**The meeting audio level never moves**
+Open System Settings › Privacy & Security › Screen & System Audio Recording, then turn OfferPilot off and on again. You may need to do this after rebuilding the app.
+
+**Codex or Claude Code isn't found**
+Check that `codex` or `claude` can hold a conversation in your terminal. Then click the AI name at the bottom left of the message box and choose 重新检测 (Detect again).
+
+## Development
+
+OfferPilot is written in Swift with SwiftUI and SwiftData, and has no third-party dependencies.
+
+```text
+app/OfferPilot/
+├── Agent/         Detects and runs Codex and Claude Code
+├── Chat/          Chat interface, and turning replies into board changes
+├── Board/         Application board
+├── Audio/         Captures meeting audio and microphone
+├── Speech/        Speech recognition (Deepgram, Apple)
+├── Translation/   Subtitle translation (DeepSeek)
+└── Subtitles/     Floating subtitle window
+```
+
+After adding or removing source files, regenerate the project with [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```bash
+cd app && xcodegen generate
+```
+
+## Credits
+
+The Codex and Claude Code icons come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). Names and trademarks belong to their respective owners. OfferPilot is not affiliated with them.
