@@ -108,4 +108,6 @@ Codex 和 Claude Code 图标来自 [Lobe Icons](https://github.com/lobehub/lobe-
 
 ## 许可证
 
-[MIT](LICENSE)
+[MIT](LICENSE)，可以随意使用、修改和商用，分发时请保留版权声明。
+
+如果你用了 OfferPilot，欢迎在项目里注明并附上[本仓库链接](https://github.com/hellozhangran/offer-pilot)，也欢迎点个 Star。

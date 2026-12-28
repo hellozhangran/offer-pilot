@@ -110,4 +110,6 @@ The Codex and Claude Code icons come from [Lobe Icons](https://github.com/lobehu
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). You can use, modify, and sell it freely. Keep the copyright notice when you distribute it.
+
+If you use OfferPilot, a mention in your project with a [link to this repository](https://github.com/hellozhangran/offer-pilot) is appreciated, and so is a star.
