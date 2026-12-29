@@ -29,11 +29,21 @@ The interface is currently in Chinese only.
 
 You need:
 
-- macOS 14.2 or later
-- Xcode 16 or later (there is no prebuilt download yet, so you build it yourself)
+- macOS 14.2 or later, on Apple silicon or Intel
 - Either [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://github.com/anthropics/claude-code), already working in your terminal
 
-Build and open the app:
+### Install
+
+Download the dmg from [Releases](https://github.com/hellozhangran/offer-pilot/releases/latest), open it, and drag OfferPilot into Applications.
+
+The app is not notarized by Apple, so macOS blocks the first launch:
+
+- **macOS 15 or later:** Try to open the app once and dismiss the warning. Then go to System Settings › Privacy & Security, scroll down, and click **Open Anyway**.
+- **macOS 14:** Right-click OfferPilot in Applications, choose **Open**, and confirm.
+
+### Build from source
+
+You need Xcode 16 or later:
 
 ```bash
 git clone https://github.com/hellozhangran/offer-pilot.git

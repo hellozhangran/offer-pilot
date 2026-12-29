@@ -27,11 +27,21 @@
 
 需要：
 
-- macOS 14.2 或更高版本
-- Xcode 16 或更高版本（目前没有现成安装包，要自己编译）
+- macOS 14.2 或更高版本，Apple 芯片和 Intel 芯片都可以
 - [Codex CLI](https://github.com/openai/codex) 或 [Claude Code](https://github.com/anthropics/claude-code) 任选一个，并且在终端里能正常使用
 
-编译并打开：
+### 安装
+
+到 [Releases](https://github.com/hellozhangran/offer-pilot/releases/latest) 下载 dmg，打开后把 OfferPilot 拖进「应用程序」。
+
+安装包没有经过 Apple 公证，第一次打开会被系统拦下：
+
+- **macOS 15 或更高版本**：先双击打开一次并关掉提示，再到「系统设置 › 隐私与安全性」，在底部点「仍要打开」。
+- **macOS 14**：在「应用程序」里右键点 OfferPilot，选「打开」，再确认一次。
+
+### 自己编译
+
+需要 Xcode 16 或更高版本：
 
 ```bash
 git clone https://github.com/hellozhangran/offer-pilot.git
