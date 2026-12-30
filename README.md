@@ -1,7 +1,7 @@
 <div align="center">
   <img src="app/OfferPilot/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="112" alt="OfferPilot">
   <h1>OfferPilot</h1>
-  <p>给找海外工作的中文用户做的 macOS 求职助手：聊天就能记投递，面试时有实时中文字幕。</p>
+  <p>给找海外工作的中文用户做的 macOS 求职助手：聊天就能记投递，面试时有实时中文字幕，面完还能复盘。</p>
   <p><b>简体中文</b> · <a href="README.en.md">English</a></p>
 </div>
 
@@ -15,9 +15,11 @@
 
 ![看板](docs/images/board.png)
 
-**面试实时字幕。** 识别会议里的英文，边说边翻成中文，显示在一个置顶的悬浮窗里。Zoom、Meet、Teams 和浏览器会议都能用，不用装虚拟声卡。每场面试还会留下录音和中英逐字稿，方便复盘。
+**面试实时字幕。** 识别会议里的英文，边说边翻成中文，显示在一个置顶的悬浮窗里。Zoom、Meet、Teams 和浏览器会议都能用，不用装虚拟声卡。
 
 <img src="docs/images/subtitles.png" width="680" alt="实时字幕">
+
+**面试记录与复盘。** 不需要翻译时选「只记录」，屏幕上只留一个小浮条。结束后得到一份分清「面试官」和「我」的文稿，点任意一句就能回听。再点「复盘」，AI 会指出哪些回答可以更好，每条意见都附上你的原话和时间。
 
 **直接用你电脑上的 AI。** 对话由你本机的 Codex 或 Claude Code 完成，App 会自动识别它们在你终端里的用法，不用再填一遍账号或密钥。
 
@@ -52,7 +54,7 @@ open build/Build/Products/Release/OfferPilot.app
 
 也可以用 Xcode 打开 `app/OfferPilot.xcodeproj` 直接运行。
 
-### 配置面试字幕
+### 配置面试记录和字幕
 
 在 App 的「设置」里填写：
 
@@ -61,15 +63,17 @@ open build/Build/Products/Release/OfferPilot.app
 | [DeepSeek](https://platform.deepseek.com) | 把英文翻成中文 | 只显示英文 |
 | [Deepgram](https://console.deepgram.com) | 云端英文识别，更准、断句更好 | 改用 Apple 本地识别，准确率一般 |
 
-第一次开始字幕时，按提示允许语音识别、麦克风和系统录音。用 `⌃⌥S` 随时显示或隐藏字幕窗。
+第一次开始时，按提示允许语音识别、麦克风和系统录音。用 `⌃⌥S` 随时显示或隐藏字幕窗，只记录时是展开或收起浮条。
+
+建议戴耳机。外放时麦克风会录到面试官的声音，App 会尽量去掉，但不能保证每次都分得清。
 
 ## 使用前请了解
 
 > [!WARNING]
 > **AI 没有权限限制，也不会逐条确认。** App 以跳过权限确认的方式运行 Codex 和 Claude Code，它们能读写你的文件、执行命令、使用你配好的工具。请只在你信任的电脑上使用，不要让它处理来路不明的内容。
 
-- **面试录音**：开始字幕后会录下会议声音和你的麦克风。请先确认当地法律和对方公司的规定，需要时征得对方同意。
-- **共享屏幕**：不要指望字幕窗在共享屏幕时一定不可见。
+- **面试录音**：开始后会录下会议声音和你的麦克风。请先确认当地法律和对方公司的规定，需要时征得对方同意。
+- **共享屏幕**：不要指望字幕窗和浮条在共享屏幕时一定不可见。
 
 ## 数据去了哪里
 
@@ -78,7 +82,7 @@ OfferPilot 没有自己的服务器。
 | 内容 | 存在本机哪里 | 会发给谁 |
 |---|---|---|
 | 对话和看板 | `~/Library/Application Support/default.store` | 你的 Codex 或 Claude Code 所连的服务 |
-| 录音和逐字稿 | `~/Library/Application Support/OfferPilot/Recordings/` | 会议声音只在填了 Deepgram 密钥时发给 Deepgram，英文文字只在填了 DeepSeek 密钥时发给 DeepSeek |
+| 录音和文稿 | `~/Library/Application Support/OfferPilot/Recordings/` | 双方的声音只在填了 Deepgram 密钥时发给 Deepgram；面试官的英文只在用实时字幕且填了 DeepSeek 密钥时发给 DeepSeek；文稿只在你点「复盘」后发给你的 Codex 或 Claude Code 所连的服务 |
 | API Key | `~/Library/Application Support/OfferPilot/config.json`，仅本人可读写 | 只用于访问对应的服务 |
 
 Codex 和 Claude Code 也会按自己的方式在本机保存会话记录。
@@ -100,6 +104,7 @@ app/OfferPilot/
 ├── Agent/         识别并调用 Codex、Claude Code
 ├── Chat/          对话界面，以及把回复变成看板改动
 ├── Board/         投递看板
+├── Interview/     面试记录、文稿、回听和复盘
 ├── Audio/         采集会议声音和麦克风
 ├── Speech/        语音识别（Deepgram、Apple）
 ├── Translation/   字幕翻译（DeepSeek）

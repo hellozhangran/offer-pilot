@@ -1,7 +1,7 @@
 <div align="center">
   <img src="app/OfferPilot/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="112" alt="OfferPilot">
   <h1>OfferPilot</h1>
-  <p>A macOS job-search assistant for Chinese speakers applying overseas: track applications by chatting, and get live Chinese subtitles in interviews.</p>
+  <p>A macOS job-search assistant for Chinese speakers applying overseas: track applications by chatting, get live Chinese subtitles in interviews, and review them afterwards.</p>
   <p><a href="README.md">简体中文</a> · <b>English</b></p>
 </div>
 
@@ -15,9 +15,11 @@
 
 ![Board](docs/images/board.png)
 
-**Live interview subtitles.** OfferPilot transcribes the English in your meeting and translates it into Chinese as people speak, in a floating window that stays on top. It works with Zoom, Meet, Teams, and browser meetings, with no virtual audio driver. Each session also saves a recording and a bilingual transcript for review.
+**Live interview subtitles.** OfferPilot transcribes the English in your meeting and translates it into Chinese as people speak, in a floating window that stays on top. It works with Zoom, Meet, Teams, and browser meetings, with no virtual audio driver.
 
 <img src="docs/images/subtitles.png" width="680" alt="Live subtitles">
+
+**Interview transcripts and reviews.** If you don't need translation, choose record-only mode (只记录) and only a small bar stays on screen. Afterwards you get a transcript that separates the interviewer from you, and you can click any line to hear it again. Click 复盘 (Review) and the AI points out which answers could be better, quoting your own words with timestamps.
 
 **Uses the AI already on your Mac.** Chats run through your local Codex or Claude Code. The app detects how each one is set up in your terminal, so you don't enter accounts or keys again.
 
@@ -54,7 +56,7 @@ open build/Build/Products/Release/OfferPilot.app
 
 You can also open `app/OfferPilot.xcodeproj` in Xcode and run it from there.
 
-### Set up interview subtitles
+### Set up interview recording and subtitles
 
 Add your keys in the app's settings (设置):
 
@@ -63,15 +65,17 @@ Add your keys in the app's settings (设置):
 | [DeepSeek](https://platform.deepseek.com) | Translating English into Chinese | Subtitles show English only |
 | [Deepgram](https://console.deepgram.com) | Cloud speech recognition, with better accuracy and sentence breaks | Falls back to Apple's on-device recognition, which is less accurate |
 
-The first time you start subtitles, allow speech recognition, microphone, and system audio recording when prompted. Press `⌃⌥S` at any time to show or hide the subtitle window.
+The first time you start, allow speech recognition, microphone, and system audio recording when prompted. Press `⌃⌥S` at any time to show or hide the subtitle window. In record-only mode it expands or collapses the bar.
+
+Headphones are recommended. On speakers, your microphone also picks up the interviewer. OfferPilot removes most of that, but it can't always tell the two voices apart.
 
 ## Before you use it
 
 > [!WARNING]
 > **The AI runs without permission limits and does not ask before each action.** OfferPilot starts Codex and Claude Code with permission prompts skipped. They can read and write your files, run commands, and use any tools you have configured. Use it only on a computer you trust, and don't give it content from sources you don't trust.
 
-- **Recording interviews:** Starting subtitles records the meeting audio and your microphone. Check local law and the company's rules first, and get consent where required.
-- **Screen sharing:** Don't rely on the subtitle window being hidden while you share your screen.
+- **Recording interviews:** Starting a session records the meeting audio and your microphone. Check local law and the company's rules first, and get consent where required.
+- **Screen sharing:** Don't rely on the subtitle window or the bar being hidden while you share your screen.
 
 ## Where your data goes
 
@@ -80,7 +84,7 @@ OfferPilot has no server of its own.
 | Data | Stored on your Mac | Sent to |
 |---|---|---|
 | Chats and board | `~/Library/Application Support/default.store` | Whichever service your Codex or Claude Code connects to |
-| Recordings and transcripts | `~/Library/Application Support/OfferPilot/Recordings/` | Meeting audio goes to Deepgram only if you add a Deepgram key. English text goes to DeepSeek only if you add a DeepSeek key |
+| Recordings and transcripts | `~/Library/Application Support/OfferPilot/Recordings/` | Audio from both sides goes to Deepgram only if you add a Deepgram key. The interviewer's English goes to DeepSeek only if you use live subtitles and add a DeepSeek key. Transcripts go to the service behind your Codex or Claude Code only after you click 复盘 (Review) |
 | API keys | `~/Library/Application Support/OfferPilot/config.json`, readable and writable only by you | Only the matching service |
 
 Codex and Claude Code also keep their own session history on your Mac.
@@ -102,6 +106,7 @@ app/OfferPilot/
 ├── Agent/         Detects and runs Codex and Claude Code
 ├── Chat/          Chat interface, and turning replies into board changes
 ├── Board/         Application board
+├── Interview/     Interview recording, transcripts, playback, and reviews
 ├── Audio/         Captures meeting audio and microphone
 ├── Speech/        Speech recognition (Deepgram, Apple)
 ├── Translation/   Subtitle translation (DeepSeek)
