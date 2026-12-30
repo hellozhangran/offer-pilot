@@ -6,7 +6,9 @@ enum AppSection: Equatable {
     /// nil 是还没开口的新对话
     case chat(UUID?)
     case board
-    case subtitles
+    case interviews
+    /// 某场面试的文稿
+    case transcript(UUID)
     case settings
 }
 
@@ -15,6 +17,9 @@ struct RootView: View {
     @State private var section = AppSection.chat(nil)
     @State private var sidebarVisible = true
     @Query(sort: \Conversation.updatedAt, order: .reverse) private var conversations: [Conversation]
+    @Environment(\.modelContext) private var context
+    private let interviews = InterviewStore.shared
+    private let router = AppRouter.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -35,6 +40,20 @@ struct RootView: View {
             .padding(.leading, sidebarVisible ? Sidebar.width - 44 : 80)
         }
         .ignoresSafeArea()
+        .onAppear(perform: follow)
+        .onChange(of: router.pending) { follow() }
+    }
+
+    /// 处理从浮条发来的跳转
+    private func follow() {
+        guard case .review(let id) = router.pending else { return }
+        router.pending = nil
+        if let record = interviews.record(id) { review(record) }
+    }
+
+    /// 去复盘：已经复盘过就回到那个对话，否则新开一个
+    private func review(_ record: InterviewRecord) {
+        section = .chat(ChatController.shared.review(record, context: context).id)
     }
 
     @ViewBuilder private var page: some View {
@@ -48,13 +67,19 @@ struct RootView: View {
                 // 换对话时重置输入框和滚动位置
                 .id(id)
         case .board: BoardView()
-        case .subtitles: SubtitleControlView { section = .settings }
+        case .interviews: InterviewView { section = .transcript($0.id) }
+        case .transcript(let id):
+            if let record = interviews.record(id) {
+                TranscriptView(record: record, onBack: { section = .interviews }, onReview: { review(record) }).id(id)
+            } else {
+                InterviewView { section = .transcript($0.id) }
+            }
         case .settings: SettingsView()
         }
     }
 }
 
-/// 左侧栏：Logo + 新建对话 + 看板（有数据才出现）+ 面试字幕 + 历史对话 + 底部设置
+/// 左侧栏：Logo + 新建对话 + 看板（有数据才出现）+ 面试 + 历史对话 + 底部设置
 private struct Sidebar: View {
     static let width: CGFloat = 206
 
@@ -91,9 +116,7 @@ private struct Sidebar: View {
                         selection = .board
                     }
                 }
-                NavRow(icon: "captions.bubble", title: "面试字幕", isSelected: selection == .subtitles) {
-                    selection = .subtitles
-                }
+                NavRow(icon: "waveform", title: "面试", isSelected: isInterview) { selection = .interviews }
             }
 
             if conversations.isEmpty {
@@ -142,6 +165,11 @@ private struct Sidebar: View {
         } message: { _ in
             Text("聊天内容删除后无法恢复，看板上的岗位会保留。")
         }
+    }
+
+    private var isInterview: Bool {
+        if case .transcript = selection { return true }
+        return selection == .interviews
     }
 
     /// 删除一个对话；正停在它上面时先回到新对话，免得页面还在显示已删的内容

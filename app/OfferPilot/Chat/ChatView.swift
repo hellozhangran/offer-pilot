@@ -70,6 +70,8 @@ private struct MessageList: View {
 
     var body: some View {
         let messages = conversation.sortedMessages
+        // 复盘对话用专门的排版，时间可以点击回听
+        let interview = InterviewStore.shared.record(reviewedIn: conversation.id)
         let streaming = chat.replies[conversation.id]
         ScrollViewReader { proxy in
             ScrollView {
@@ -78,12 +80,12 @@ private struct MessageList: View {
                         if message.isUser {
                             UserBubble(message: message)
                         } else {
-                            AssistantRow { AssistantContent(message: message) }
+                            AssistantRow { AssistantContent(message: message, interview: interview) }
                         }
                     }
                     if let streaming {
                         AssistantRow {
-                            if streaming.isEmpty { ThinkingLabel() } else { MessageText(streaming) }
+                            if streaming.isEmpty { ThinkingLabel() } else { ReplyText(text: streaming, interview: interview) }
                         }
                     }
                     Color.clear.frame(height: 1).id(Self.bottomID)
@@ -93,6 +95,7 @@ private struct MessageList: View {
                 .padding(.horizontal, 32)
                 .frame(maxWidth: .infinity)
             }
+            .onDisappear { if interview != nil { InterviewPlayer.shared.stop() } }
             .onAppear { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
             .onChange(of: messages.count) { withAnimation { proxy.scrollTo(Self.bottomID, anchor: .bottom) } }
             .onChange(of: streaming) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
@@ -106,7 +109,8 @@ private struct UserBubble: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let name = message.attachmentName { AttachmentTile(name: name) }
+            // 复盘的文稿是自动带上的，不当附件显示
+            if let name = message.attachmentName, name != InterviewReview.attachmentName { AttachmentTile(name: name) }
             if !message.text.isEmpty {
                 if JobLedger.isOnlyLink(message.text) {
                     HStack(spacing: 9) {
@@ -148,6 +152,16 @@ private struct AssistantRow<Content: View>: View {
     }
 }
 
+/// AI 正文：复盘对话带标题和回听按钮，其余是普通文字
+private struct ReplyText: View {
+    let text: String
+    let interview: InterviewRecord?
+
+    var body: some View {
+        if let interview { ReviewText(text: text, record: interview) } else { MessageText(text) }
+    }
+}
+
 /// AI 正文；只识别加粗、链接等行内格式，换行原样保留
 private struct MessageText: View {
     let text: String
@@ -185,6 +199,7 @@ private struct ThinkingLabel: View {
 /// 一条 AI 回复的全部内容：文字、卡片、回执、错误
 private struct AssistantContent: View {
     let message: ChatMessage
+    let interview: InterviewRecord?
     @Environment(\.modelContext) private var context
     private let chat = ChatController.shared
 
@@ -200,7 +215,7 @@ private struct AssistantContent: View {
                 chat.retry(message, context: context)
             }
         } else {
-            if !message.text.isEmpty { MessageText(message.text) }
+            if !message.text.isEmpty { ReplyText(text: message.text, interview: interview) }
             if let preview = payload.preview {
                 PreviewCard(preview: preview, status: payload.undo == .done ? nil : payload.changes.first?.newStatus) {
                     chat.savePreview(message, context: context)

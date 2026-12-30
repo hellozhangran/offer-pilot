@@ -34,8 +34,15 @@ final class GlobalHotKey {
 
 /// App 级快捷键注册表
 enum AppHotKeys {
-    /// ⌃⌥S 显示 / 隐藏字幕窗（避开 ⇧⌘S「另存为」）
+    /// ⌃⌥S 显示 / 隐藏字幕窗（避开 ⇧⌘S「另存为」）；只记录时没有字幕窗，改为收起 / 展开小浮条
     static let toggleSubtitles = GlobalHotKey(keyCode: kVK_ANSI_S, modifiers: controlKey | optionKey) {
-        DispatchQueue.main.async { SubtitlePanelController.shared.toggle() }
+        DispatchQueue.main.async {
+            let session = InterviewSession.shared, strip = InterviewStripController.shared
+            if session.isRunning, session.mode == .record {
+                strip.setCollapsed(!strip.isCollapsed)
+            } else {
+                SubtitlePanelController.shared.toggle()
+            }
+        }
     }
 }

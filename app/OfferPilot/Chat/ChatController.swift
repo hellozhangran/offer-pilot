@@ -92,6 +92,21 @@ final class ChatController {
         return target
     }
 
+    /// 复盘一场面试：带上文稿新开一个对话；已经复盘过就直接回到那个对话
+    func review(_ record: InterviewRecord, context: ModelContext) -> Conversation {
+        if let id = record.reviewID,
+           let existing = try? context.fetch(FetchDescriptor<Conversation>(predicate: #Predicate { $0.id == id })).first {
+            return existing
+        }
+        let conversation = Conversation()
+        conversation.title = record.job == nil ? "\(record.dayText)面试复盘" : "\(record.title) 面试复盘"
+        context.insert(conversation)
+        // 先记下对应关系，回复时才知道这是复盘
+        InterviewStore.shared.update(record.id) { $0.reviewID = conversation.id }
+        let transcript = Attachment(name: InterviewReview.attachmentName, text: InterviewReview.transcript(record))
+        return send(InterviewReview.question(record), attachment: transcript, to: conversation, context: context)
+    }
+
     /// 停止回复；已经出来的文字保留，但不改看板
     func stop(_ conversation: Conversation) { tasks[conversation.id]?.cancel() }
 
@@ -174,7 +189,8 @@ final class ChatController {
     private func ask(_ choice: AgentChoice, in conversation: Conversation, jobs: [JobApplication], pages: [JobPage]) async throws -> String {
         let id = conversation.id, engine = choice.connection.engine.rawValue, session = conversation.sessions[engine]
         let prompt = AgentProtocol.prompt(
-            messages: conversation.sortedMessages, since: session?.syncedAt ?? .distantPast, jobs: jobs, pages: pages
+            messages: conversation.sortedMessages, since: session?.syncedAt ?? .distantPast, jobs: jobs, pages: pages,
+            isReview: InterviewStore.shared.record(reviewedIn: id) != nil
         )
         return try await AgentRunner.run(
             choice.connection, model: choice.model.isDefault ? nil : choice.model.id, session: session?.id, prompt: prompt

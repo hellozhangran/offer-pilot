@@ -14,8 +14,6 @@ enum Theme {
     static let field = dynamic(light: 0xFFFFFF, dark: 0x202126)
     static let track = dynamic(light: 0xE0E3E9, dark: 0x454852)
     static let alert = dynamic(light: 0xFFF0EC, dark: 0x3A2522)
-    /// 字幕进行中的深色状态条
-    static let live = dynamic(light: 0x1D2028, dark: 0x101114)
 
     // 线条
     static let line = dynamic(light: 0xE6E7EB, dark: 0x34373D)
@@ -33,7 +31,20 @@ enum Theme {
     // 语义色
     static let red = dynamic(light: 0xBB321C, dark: 0xFF9C88)
     static let green = dynamic(light: 0x168263, dark: 0x60D4AA)
+    static let greenFill = dynamic(light: 0xDEF3EB, dark: 0x1D483E)
+    static let blue = dynamic(light: 0x3869AB, dark: 0x99BFF5)
+    static let blueFill = dynamic(light: 0xE8F0FD, dark: 0x253955)
     static let orange = dynamic(light: 0xD8973D, dark: 0xE3AD63)
+    static let recording = dynamic(light: 0xEB5149, dark: 0xFF6960)
+
+    // 面试记录：小浮条、异常提示、识别没把握的词
+    static let stripFill = dynamic(light: 0xFFFFFF, dark: 0x24262C)
+    static let stripEdge = dynamic(light: 0xD2D5DC, dark: 0x575B67)
+    static let warningFill = dynamic(light: 0xFFE69A, dark: 0xFFE69A)
+    static let warningEdge = dynamic(light: 0xDAAA44, dark: 0xDAAA44)
+    static let warningText = dynamic(light: 0x5C3B00, dark: 0x5C3B00)
+    static let unsureText = dynamic(light: 0xA75A04, dark: 0xF3C477)
+    static let unsureFill = dynamic(light: 0xFFF3D8, dark: 0x463624)
 
     /// 公司首字母色块的配色（底色、字色）
     private static let avatars: [(Color, Color)] = [

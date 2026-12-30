@@ -9,14 +9,13 @@ struct SubtitleLine: Identifiable {
     var translationFailed = false
 }
 
-/// 实时字幕总控：会议声音 → 识别（Deepgram / Apple 本地）→ 每句定稿后 DeepSeek 翻译 → 字幕窗
+/// 实时字幕：把面试官的话翻成中文，供字幕窗显示；声音采集和识别由 InterviewSession 负责
 @MainActor
 @Observable
 final class LiveSubtitleSession {
     static let shared = LiveSubtitleSession()
 
     private(set) var isRunning = false
-    private(set) var isStarting = false
     private(set) var lines: [SubtitleLine] = []
     /// 正在说的这句的 id；定稿后这行沿用它，字幕窗据此知道是同一句，不会当成新句子再滚动
     private(set) var currentID = UUID()
@@ -29,10 +28,9 @@ final class LiveSubtitleSession {
     private(set) var engineName = ""
     private(set) var errorMessage: String?
 
-    private let capture = AudioCaptureService.shared
-    private var recognizer: SpeechRecognizer?
     private var translator: DeepSeekTranslator?
-    private var transcriptURL: URL?
+    /// 还没翻完的句子数，结束时要等它们翻完
+    private var pendingTranslations = 0
 
     // 边说边翻的状态：节流计时、正在跑的翻译任务、防抖任务、序号（丢弃过期结果）
     private var partialTask: Task<Void, Never>?
@@ -48,62 +46,31 @@ final class LiveSubtitleSession {
     /// 停顿这么久就立刻翻一次当前内容
     private static let partialPause: UInt64 = 350_000_000
 
-    /// 开始：按配置选识别引擎 → 启动识别 → 启动双轨采集并把会议声音喂给识别 → 显示字幕窗
-    func start() async {
-        guard !isRunning, !isStarting else { return }
-        isStarting = true
-        defer { isStarting = false }
-        errorMessage = nil
-        lines = []
-        partial = ""
-
+    /// 开始一场新的字幕
+    func start(engineName: String) {
         let config = ConfigStore.shared
-        let recognizer: SpeechRecognizer = config.hasDeepgram
-            ? DeepgramRecognizer(apiKey: config.config.deepgramKey.trimmed)
-            : AppleSpeechRecognizer()
         translator = config.hasDeepSeek
             ? DeepSeekTranslator(apiKey: config.config.deepseekKey.trimmed, model: config.config.deepseekModel.trimmed)
             : nil
-        engineName = recognizer.displayName
-
-        // 识别回调可能来自任意线程，统一切回主线程
-        let callbacks = RecognizerCallbacks(
-            onPartial: { [weak self] text in DispatchQueue.main.async { self?.updatePartial(text) } },
-            onFinal: { [weak self] text in DispatchQueue.main.async { self?.commit(text) } },
-            onError: { [weak self] message in DispatchQueue.main.async { self?.errorMessage = message } }
-        )
-        do {
-            try await recognizer.start(callbacks: callbacks)
-        } catch {
-            errorMessage = error.localizedDescription
-            return
-        }
-
-        let feeder = MeetingAudioFeeder(recognizer: recognizer)
-        guard await capture.start(meetingSink: { feeder.feed($0) }) else {
-            recognizer.stop()
-            errorMessage = capture.errorMessage
-            return
-        }
-
-        self.recognizer = recognizer
-        transcriptURL = capture.sessionFolder?.appendingPathComponent("transcript.md")
+        self.engineName = engineName
+        errorMessage = nil
+        lines = []
+        pendingTranslations = 0
+        resetPartial()
         isRunning = true
-        SubtitlePanelController.shared.show()
     }
 
-    /// 停止识别和采集；字幕窗保留最后的内容
-    func stop() {
-        recognizer?.stop()
-        recognizer = nil
-        capture.stop()
+    /// 停止；字幕窗保留最后的内容。最多等 5 秒，让最后几句翻完写进文稿
+    func stop() async {
         resetPartial()
         isRunning = false
+        let deadline = Date.now + 5
+        while pendingTranslations > 0, Date.now < deadline { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     /// 实时文本更新：节流 + 防抖地触发「边说边翻」
     /// 连续说话时每 1 秒翻一次；稍一停顿（0.35 秒）立刻翻一次
-    private func updatePartial(_ text: String) {
+    func updatePartial(_ text: String) {
         guard isRunning else { return }
         partial = text
         partialDebounce?.cancel()
@@ -160,8 +127,8 @@ final class LiveSubtitleSession {
         lastPartialTranslateAt = .distantPast
     }
 
-    /// 一句英文定稿：加一行字幕，先挂上边说边翻的临时译文，再翻整句覆盖，译完写入逐字稿
-    private func commit(_ english: String) {
+    /// 一句英文定稿：加一行字幕，先挂上边说边翻的临时译文，再翻整句覆盖；译完通过 onTranslated 交回去写文稿
+    func commit(_ english: String, onTranslated: @escaping (String) -> Void) {
         guard isRunning else { return }
         let provisional = partialChinese
         resetPartial()
@@ -173,14 +140,13 @@ final class LiveSubtitleSession {
             lines.removeFirst(lines.count - Self.maxLines)
         }
 
-        guard let translator else {
-            appendTranscript(english: english, chinese: nil)
-            return
-        }
+        guard let translator else { return }
         // 前两句原文作为上下文，帮助翻译代词和省略
         let context = lines.dropLast().suffix(2).map(\.english)
         let id = line.id
+        pendingTranslations += 1
         Task {
+            defer { pendingTranslations -= 1 }
             do {
                 // 流式结果只有比临时译文长时才替换，避免整句译文从头冒字导致闪烁
                 let chinese = try await translator.translate(english, context: Array(context)) { [weak self] soFar in
@@ -190,12 +156,11 @@ final class LiveSubtitleSession {
                     }
                 }
                 updateChinese(id: id, text: chinese)
-                appendTranscript(english: english, chinese: chinese)
+                onTranslated(chinese)
             } catch {
                 // 有临时译文就保留，没有才显示「翻译失败」
                 if provisional.isEmpty { markFailed(id: id) } else { updateChinese(id: id, text: provisional) }
                 errorMessage = error.localizedDescription
-                appendTranscript(english: english, chinese: nil)
             }
         }
     }
@@ -209,23 +174,5 @@ final class LiveSubtitleSession {
     private func markFailed(id: UUID) {
         guard let index = lines.firstIndex(where: { $0.id == id }) else { return }
         lines[index].translationFailed = true
-    }
-
-    /// 逐字稿追加到本次录音文件夹的 transcript.md，方便面试后复盘
-    private func appendTranscript(english: String, chinese: String?) {
-        guard let transcriptURL else { return }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        var entry = "**[\(formatter.string(from: .now))]** \(english)\n"
-        if let chinese { entry += "> \(chinese)\n" }
-        entry += "\n"
-        let data = Data(entry.utf8)
-        if let handle = try? FileHandle(forWritingTo: transcriptURL) {
-            handle.seekToEndOfFile()
-            handle.write(data)
-            try? handle.close()
-        } else {
-            try? data.write(to: transcriptURL)
-        }
     }
 }

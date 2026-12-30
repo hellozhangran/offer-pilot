@@ -1,7 +1,8 @@
 import AVFoundation
 import Speech
 
-/// Apple 本地英文识别（SFSpeechRecognizer，强制本机运行，不需要 Key、不联网）
+/// Apple 本地英文识别的流式用法：边说边出字，用于实时字幕里的面试官一路
+/// 它会独占系统的本地识别，另一路要等它停了才能识别（见 LocalSpeechQueue）
 /// 苹果的流式识别不会自己按句子定稿，这里用「静音 0.9 秒或一段超过 14 秒」切句：
 /// 切句时把最后一次实时文本当作定稿，并重开一个新的识别任务
 final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
@@ -19,6 +20,9 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
     private var latestText = ""
     private var lastChange = Date()
     private var segmentStart = Date()
+    /// 最近一块声音在整场面试里的时间（用 lock 保护），以及这段话开始的时间
+    private var audioTime: TimeInterval = 0
+    private var textStart: TimeInterval?
     // 每开一个新任务就 +1，用来丢弃旧任务迟到的回调
     private var generation = 0
 
@@ -28,16 +32,7 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
 
     /// 申请语音识别权限并开始第一段识别
     func start(callbacks: RecognizerCallbacks) async throws {
-        let status = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-        }
-        guard status == .authorized else {
-            throw AudioCaptureError(message: "没有语音识别权限，请到 系统设置 › 隐私与安全性 › 语音识别 打开 OfferPilot")
-        }
-        guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            throw AudioCaptureError(message: "这台 Mac 暂不支持本地英文识别，请在设置里填 Deepgram Key")
-        }
-
+        try await LocalSpeechQueue.authorize()
         queue.sync {
             self.callbacks = callbacks
             self.startSegment()
@@ -50,26 +45,36 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
         }
     }
 
-    func append(_ buffer: AVAudioPCMBuffer) {
+    func append(_ buffer: AVAudioPCMBuffer, at time: TimeInterval) {
         lock.lock()
+        audioTime = time
         let current = request
         lock.unlock()
         current?.append(buffer)
     }
 
-    func stop() {
-        queue.sync {
-            generation += 1
-            timer?.cancel()
-            timer = nil
-            task?.cancel()
-            task = nil
-            lock.lock()
-            request?.endAudio()
-            request = nil
-            lock.unlock()
-            callbacks = nil
+    /// 停止识别；正说到一半的话按现有内容定稿
+    func stop() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            queue.async {
+                self.emitLatest()
+                self.shutdown()
+                done.resume()
+            }
         }
+    }
+
+    private func shutdown() {
+        generation += 1
+        timer?.cancel()
+        timer = nil
+        task?.cancel()
+        task = nil
+        lock.lock()
+        request?.endAudio()
+        request = nil
+        lock.unlock()
+        callbacks = nil
     }
 
     /// 开一个新的识别任务（在 queue 上调用）
@@ -83,6 +88,7 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
         newRequest.requiresOnDeviceRecognition = true
         newRequest.taskHint = .dictation
         latestText = ""
+        textStart = nil
         segmentStart = Date()
         lastChange = Date()
 
@@ -103,6 +109,8 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
         if let result {
             let text = result.bestTranscription.formattedString
             if text != latestText {
+                // 苹果的实时结果不带可靠的时间：第一个字出来时往前推一点，当作开口的时间
+                if textStart == nil { textStart = max(0, lock.withLock { audioTime } - 0.8) }
                 latestText = text
                 lastChange = Date()
                 callbacks?.onPartial(text)
@@ -139,14 +147,19 @@ final class AppleSpeechRecognizer: SpeechRecognizer, @unchecked Sendable {
 
     /// 把当前实时文本作为定稿发出去，并重开新任务
     private func finalizeSegment() {
-        let text = latestText.trimmed
+        emitLatest()
         task?.cancel()
         lock.lock()
         request?.endAudio()
         lock.unlock()
         startSegment()
-        if !text.isEmpty {
-            callbacks?.onFinal(text)
-        }
+    }
+
+    /// 把当前文本当作一句话交出去
+    private func emitLatest() {
+        let text = latestText.trimmed, now = lock.withLock { audioTime }
+        guard !text.isEmpty else { return }
+        callbacks?.onFinal(RecognizedLine(text: text, start: textStart ?? now, end: now))
+        latestText = ""
     }
 }
